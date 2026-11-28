@@ -181,7 +181,7 @@ export const BulkGenerator: React.FC<BulkGeneratorProps> = ({
           </div>
           <div className="max-w-lg mx-auto space-y-2">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#38bdf8]/15 border border-[#38bdf8]/30 text-[#38bdf8] text-xs font-bold font-mono uppercase">
-              Pro & Enterprise Feature
+              Pro Feature
             </div>
             <h3 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
               Unlock High-Volume Bulk QR Generation

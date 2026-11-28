@@ -31,6 +31,7 @@ import { db } from '../../services/db';
 import type { SavedQRCode, SavedLogo } from '../../types';
 import { SavedQRList } from './SavedQRList';
 import { LogoLibrary } from './LogoLibrary';
+import { ProScanAnalytics } from './ProScanAnalytics';
 import { UserManager } from '../admin/UserManager';
 import { PackageManager } from '../admin/PackageManager';
 import { LicenseManager } from '../admin/LicenseManager';
@@ -38,7 +39,7 @@ import { PackageOrdersManager } from '../admin/PackageOrdersManager';
 import { AnalyticsConfig } from '../admin/AnalyticsConfig';
 import { AdSenseManager } from '../admin/AdSenseManager';
 import { DynamicQRMgr } from '../admin/DynamicQRMgr';
-import { AccountModal } from './AccountModal';
+import { AccountSettingsView } from './AccountSettingsView';
 import { UserAvatar } from '../ui/UserAvatar';
 import { playTactileClick, playVictoryFanfare } from '../../utils/audioFeedback';
 
@@ -46,6 +47,7 @@ export type DashboardSection =
   | 'qrs'
   | 'logos'
   | 'analytics'
+  | 'account'
   | 'overview'
   | 'users'
   | 'packages'
@@ -75,7 +77,6 @@ export const UnifiedDashboard: React.FC<UnifiedDashboardProps> = ({
     isAdmin ? 'overview' : 'qrs'
   );
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
 
   const handleLogout = () => {
     playTactileClick();
@@ -99,9 +100,6 @@ export const UnifiedDashboard: React.FC<UnifiedDashboardProps> = ({
 
   const refreshData = async () => {
     if (user) {
-      setQrs(db.getUserQRs(user.id));
-      setLogos(db.getUserLogos(user.id));
-
       try {
         const [cloudQRs, cloudLogos] = await Promise.all([
           db.fetchUserQRs(user.id),
@@ -111,6 +109,8 @@ export const UnifiedDashboard: React.FC<UnifiedDashboardProps> = ({
         setLogos(cloudLogos);
       } catch (err) {
         console.warn('Cloud sync deferred/offline:', err);
+        setQrs(db.getUserQRs(user.id));
+        setLogos(db.getUserLogos(user.id));
       }
     }
   };
@@ -120,7 +120,7 @@ export const UnifiedDashboard: React.FC<UnifiedDashboardProps> = ({
   }, [user]);
 
   // Handle license code redemption
-  const handleRedeemCode = (e: React.FormEvent) => {
+  const handleRedeemCode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!redeemKeyInput.trim()) {
       setRedeemError('Please enter your license key.');
@@ -128,7 +128,7 @@ export const UnifiedDashboard: React.FC<UnifiedDashboardProps> = ({
     }
 
     setRedeemError(null);
-    const result = activateLicenseKey(redeemKeyInput.trim());
+    const result = await activateLicenseKey(redeemKeyInput.trim());
 
     if (result.success) {
       playVictoryFanfare();
@@ -290,6 +290,7 @@ export const UnifiedDashboard: React.FC<UnifiedDashboardProps> = ({
           { id: 'qrs', label: 'QR Matrix Vault', icon: QrCode, badge: `${qrs.length}` },
           { id: 'logos', label: 'Brand Assets (Cloud)', icon: ImageIcon, badge: `${logos.length}` },
           { id: 'analytics', label: 'Scan Telemetry', icon: BarChart3, badge: `${userMetrics.totalScans}` },
+          { id: 'account', label: 'Account Settings', icon: UserCog, badge: null },
         ],
       },
     ];
@@ -448,56 +449,48 @@ export const UnifiedDashboard: React.FC<UnifiedDashboardProps> = ({
         </div>
       </div>
 
-      {/* Operator Card & Account/Logout Footer */}
-      <div className="shrink-0 p-3.5 border-t border-white/[0.08] bg-zinc-950 space-y-2.5">
-        <div
-          onClick={() => {
-            playTactileClick();
-            setIsAccountModalOpen(true);
-          }}
-          className="p-2.5 rounded-xl bg-zinc-900/70 hover:bg-zinc-900 border border-white/[0.08] hover:border-white/[0.15] flex items-center gap-3 transition cursor-pointer group"
-          title="Manage Account Information & Security"
-        >
-          <UserAvatar avatarUrl={user?.avatarUrl} name={user?.name} size="sm" />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-bold text-white truncate group-hover:text-[#38bdf8] transition-colors">
-                {user?.name || 'Strix Operator'}
-              </p>
-              <span className="text-[9px] font-mono uppercase px-1.5 py-0.2 rounded bg-[#38bdf8]/15 text-[#38bdf8] border border-[#38bdf8]/30 font-semibold">
-                {isAdmin ? 'Admin' : (user?.tier || 'Free')}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px] text-zinc-400 mt-0.5">
-              <p className="truncate">{user?.email}</p>
-              {user?.tierExpiresAt && (
-                <span className="text-[9px] font-mono text-emerald-400 shrink-0 ml-1">
-                  {Math.max(0, Math.ceil((new Date(user.tierExpiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))}d left
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
+      {/* Operator Status & Logout */}
+      <div className="shrink-0 p-3 border-t border-white/[0.08] bg-zinc-950">
+        <div className="p-2.5 rounded-xl bg-zinc-900/70 border border-white/[0.08] flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => {
               playTactileClick();
-              setIsAccountModalOpen(true);
+              setActiveSection('account');
+              setMobileSidebarOpen(false);
             }}
-            className="w-full py-2 px-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/[0.08] hover:border-white/[0.15] text-zinc-300 hover:text-white font-medium text-xs flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-[0.98]"
+            className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer group"
+            title="Open Account Settings"
           >
-            <UserCog className="w-3.5 h-3.5 text-[#38bdf8]" />
-            <span>Account</span>
+            <UserAvatar avatarUrl={user?.avatarUrl} name={user?.name} size="sm" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <p className="text-xs font-bold text-white truncate group-hover:text-[#38bdf8] transition-colors">
+                  {user?.name || 'Strix Operator'}
+                </p>
+                <span className="text-[9px] font-mono uppercase px-1.5 py-0.2 rounded bg-[#38bdf8]/15 text-[#38bdf8] border border-[#38bdf8]/30 font-semibold shrink-0">
+                  {isAdmin ? 'Admin' : (user?.tier || 'Free')}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-zinc-400 mt-0.5">
+                <p className="truncate">{user?.email}</p>
+                {user?.tierExpiresAt && (
+                  <span className="text-[9px] font-mono text-emerald-400 shrink-0 ml-1">
+                    {Math.max(0, Math.ceil((new Date(user.tierExpiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))}d
+                  </span>
+                )}
+              </div>
+            </div>
           </button>
+
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full py-2 px-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 hover:border-rose-500/30 text-rose-300 hover:text-rose-200 font-medium text-xs flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-[0.98]"
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition cursor-pointer shrink-0"
+            title="Log Out"
+            aria-label="Log Out"
           >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Log Out</span>
+            <LogOut className="w-4 h-4" />
           </button>
         </div>
       </div>
@@ -550,9 +543,13 @@ export const UnifiedDashboard: React.FC<UnifiedDashboardProps> = ({
               type="button"
               onClick={() => {
                 playTactileClick();
-                setIsAccountModalOpen(true);
+                setActiveSection('account');
               }}
-              className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-white/[0.08] text-zinc-300 hover:text-white text-xs font-medium transition cursor-pointer"
+              className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition cursor-pointer ${
+                activeSection === 'account'
+                  ? 'bg-[#38bdf8]/15 text-[#38bdf8] border-[#38bdf8]/35'
+                  : 'bg-zinc-900/90 hover:bg-zinc-800 border-white/[0.08] text-zinc-300 hover:text-white'
+              }`}
               title="Account Settings & Security"
             >
               <UserAvatar avatarUrl={user?.avatarUrl} name={user?.name} size="xs" />
@@ -672,9 +669,11 @@ export const UnifiedDashboard: React.FC<UnifiedDashboardProps> = ({
 
               <SavedQRList
                 qrs={qrs}
+                userId={user?.id}
                 onLoadQRToGenerator={onLoadQRToGenerator}
                 onDeleteQR={handleDeleteQR}
                 onOpenTestScan={onOpenTestScan}
+                onQRUpdated={refreshData}
               />
             </div>
           )}
@@ -693,7 +692,13 @@ export const UnifiedDashboard: React.FC<UnifiedDashboardProps> = ({
 
           {/* USER SERVICE: Analytics Breakdown */}
           {activeSection === 'analytics' && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-pop-in">
+            <div className="space-y-6 animate-pop-in">
+              <ProScanAnalytics
+                userId={user?.id}
+                isPro={isAdmin || user?.tier === 'pro' || user?.tier === 'enterprise'}
+                onOpenPricing={onOpenPricing}
+              />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="p-6 rounded-2xl bg-zinc-900/60 backdrop-blur-xl border border-white/[0.08] space-y-4 shadow-xl">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <Layers className="w-4 h-4 text-blue-400" />
@@ -755,7 +760,13 @@ export const UnifiedDashboard: React.FC<UnifiedDashboardProps> = ({
                   </div>
                 </div>
               </div>
+              </div>
             </div>
+          )}
+
+          {/* USER SERVICE: Account Settings & Security */}
+          {activeSection === 'account' && (
+            <AccountSettingsView onLogout={handleLogout} />
           )}
 
           {/* ADMIN SERVICE: Executive Overview */}
@@ -1046,12 +1057,6 @@ export const UnifiedDashboard: React.FC<UnifiedDashboardProps> = ({
           </div>
         </div>
       )}
-      {/* Account Settings & Security Modal */}
-      <AccountModal
-        isOpen={isAccountModalOpen}
-        onClose={() => setIsAccountModalOpen(false)}
-        onLogout={handleLogout}
-      />
     </div>
   );
 };

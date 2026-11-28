@@ -80,7 +80,7 @@ export const AdBanner: React.FC<AdBannerProps> = ({ slotType, className = '', on
           <span className="text-[#38bdf8] font-semibold">{sponsor.sponsorName}</span>
         </div>
 
-        <div className={`${dimensions} rounded-2xl overflow-hidden flex items-center justify-center border border-white/[0.08] bg-zinc-900/70 backdrop-blur-xl transition hover:border-[#38bdf8]/30 shadow-lg shadow-black/30`}>
+        <div className={`${dimensions} google-auto-ads-ignore rounded-2xl overflow-hidden flex items-center justify-center border border-white/[0.08] bg-zinc-900/70 backdrop-blur-xl transition hover:border-[#38bdf8]/30 shadow-lg shadow-black/30`}>
           {sponsor.customHtml ? (
             <div
               dangerouslySetInnerHTML={{ __html: sponsor.customHtml }}
@@ -172,7 +172,7 @@ export const AdBanner: React.FC<AdBannerProps> = ({ slotType, className = '', on
       <div className={`w-[300px] flex flex-col items-center my-4 ${className}`}>
         <div className="flex items-center justify-between w-full px-1 mb-1.5 text-[9px] uppercase tracking-widest font-mono text-zinc-500">
           <span className="flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#38bdf8]" /> Sponsored
+            <span className="w-1.5 h-1.5 rounded-full bg-[#38bdf8]" /> StrixDevs Promo
           </span>
           {onOpenPricing && (
             <button
@@ -195,16 +195,16 @@ export const AdBanner: React.FC<AdBannerProps> = ({ slotType, className = '', on
           <div>
             <div className="flex items-center justify-between gap-2 mb-2">
               <span className="px-2 py-0.5 rounded-md bg-[#38bdf8]/10 border border-[#38bdf8]/20 text-[#38bdf8] text-[10px] font-mono font-bold uppercase tracking-wider">
-                Strix Cloud Partner
+                Strix Pro
               </span>
-              <span className="text-[10px] text-zinc-500 font-mono">Ad</span>
+              <span className="text-[10px] text-zinc-500 font-mono">Promo</span>
             </div>
 
             <h4 className="text-sm font-bold text-white tracking-tight group-hover:text-[#38bdf8] transition-colors">
-              Dynamic QR Cloud & Edge Redirects
+              Dynamic QR Cloud & Smart Routing
             </h4>
             <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-              Never re-print menus or flyers again. Switch destinations anytime with real-time scan analytics and custom subdomains.
+              Never re-print menus or flyers again. Edit destinations anytime with 90-day scan analytics and ad-free studio.
             </p>
           </div>
 
@@ -245,7 +245,7 @@ export const AdBanner: React.FC<AdBannerProps> = ({ slotType, className = '', on
       <div className={`w-full max-w-[728px] mx-auto my-6 flex flex-col items-center ${className}`}>
         <div className="flex items-center justify-between w-full px-2 mb-1.5 text-[9px] uppercase tracking-widest font-mono text-zinc-500">
           <span className="flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Sponsored Partner
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> StrixDevs Promo
           </span>
           {onOpenPricing && (
             <button
@@ -272,7 +272,7 @@ export const AdBanner: React.FC<AdBannerProps> = ({ slotType, className = '', on
                   Professional QR Print Studio
                 </span>
                 <span className="text-[9px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 font-mono">
-                  Partner
+                  Promo
                 </span>
               </div>
               <p className="text-[11px] sm:text-xs text-zinc-400 leading-snug mt-0.5">
@@ -298,7 +298,7 @@ export const AdBanner: React.FC<AdBannerProps> = ({ slotType, className = '', on
   return (
     <div className={`w-full max-w-4xl mx-auto my-8 flex flex-col items-center ${className}`}>
       <div className="flex items-center justify-between w-full px-2 mb-1.5 text-[9px] uppercase tracking-widest font-mono text-zinc-500">
-        <span>Featured Partner Announcement</span>
+        <span>StrixDevs Promo</span>
         {onOpenPricing && (
           <button
             type="button"
@@ -317,10 +317,10 @@ export const AdBanner: React.FC<AdBannerProps> = ({ slotType, className = '', on
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#38bdf8]">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>High-Volume Developer REST API & Webhooks</span>
+            <span>Custom Web & Mobile Engineering by StrixDevs</span>
           </div>
           <p className="text-xs text-zinc-400 max-w-2xl leading-relaxed">
-            Need to programmatically generate 50,000+ vector QR codes per minute from your CRM or backend stack? Discover StrixDevs enterprise headless matrix engines.
+            Need a custom web platform, mobile app, or branded QR workflow for your business? Reach out to the StrixDevs engineering team.
           </p>
         </div>
 

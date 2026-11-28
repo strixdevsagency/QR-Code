@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 import { checkRateLimit } from '@/utils/security';
 import {
   sendWelcomeEmail,
@@ -7,6 +8,12 @@ import {
   sendContactInquiryEmail,
   sendManualProOrderEmail,
 } from '@/services/email';
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+const supabaseKey =
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  '';
 
 export async function POST(req: NextRequest) {
   // 1. IP rate limiting (max 10 requests per minute per IP to prevent spamming)
@@ -72,6 +79,29 @@ export async function POST(req: NextRequest) {
         notes,
       });
 
+      // Safely persist manual pro order into PostgreSQL
+      if (supabaseUrl && supabaseKey) {
+        try {
+          const sb = createClient(supabaseUrl, supabaseKey);
+          await sb.from('package_orders').upsert({
+            id: `ord_${Date.now()}`,
+            customer_name: name || 'Creator',
+            customer_email: customerEmail,
+            plan_id: planName?.toLowerCase().includes('enterprise') ? 'enterprise' : 'pro',
+            plan_name: planName || 'Strix QR Pro',
+            billing_interval: interval || 'annual',
+            team_seats: planName?.toLowerCase().includes('enterprise') ? 10 : 1,
+            price_formatted: amount || amountPaid || '$79.00/year',
+            status: 'pending',
+            notes: `Manual purchase inquiry. Phone: ${phone || 'N/A'}. Company: ${company || 'N/A'}. Notes: ${notes || 'N/A'}`,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          });
+        } catch {
+          // Non-fatal
+        }
+      }
+
       return NextResponse.json({
         success: result.success,
         messageId: result.messageId,
@@ -96,6 +126,29 @@ export async function POST(req: NextRequest) {
         category: category || 'General Inquiry',
         message,
       });
+
+      // Safely persist contact lead into PostgreSQL
+      if (supabaseUrl && supabaseKey) {
+        try {
+          const sb = createClient(supabaseUrl, supabaseKey);
+          await sb.from('package_orders').upsert({
+            id: `lead_${Date.now()}`,
+            customer_name: name || 'Anonymous',
+            customer_email: contactEmail,
+            plan_id: 'inquiry',
+            plan_name: category || 'Contact Inquiry',
+            billing_interval: 'annual',
+            team_seats: 1,
+            price_formatted: '$0',
+            status: 'pending',
+            notes: `[Category: ${category || 'General'}] Company: ${company || 'N/A'} | Message: ${message}`,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          });
+        } catch {
+          // Non-fatal
+        }
+      }
 
       return NextResponse.json({
         success: result.success,

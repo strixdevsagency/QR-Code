@@ -18,7 +18,7 @@ import { AuthModal } from '../components/AuthModal';
 import { PricingModal } from '../components/pricing/PricingModal';
 import { QRResolverView } from '../components/resolver/QRResolverView';
 import { useAuth } from '../context/AuthContext';
-import type { QRType, QRDesignOptions, WifiData, VCardData, WhatsappData, CryptoData, SavedQRCode, ExpiryMode } from '../types';
+import type { QRType, QRDesignOptions, WifiData, VCardData, WhatsappData, CryptoData, SavedQRCode, ExpiryMode, SmartRouteConfig } from '../types';
 import { generatePayload } from '../utils/qrPayload';
 import { generatePresetLogoSvg } from '../utils/presetBadges';
 
@@ -90,6 +90,9 @@ export default function HomePage() {
   // Expiration & Security Mode
   const [expiryMode, setExpiryMode] = useState<ExpiryMode>('lifetime');
   const [timeLimitPreset, setTimeLimitPreset] = useState<string>('24h');
+  const [pinProtected, setPinProtected] = useState<boolean>(false);
+  const [pinCode, setPinCode] = useState<string>('');
+  const [smartRouting, setSmartRouting] = useState<SmartRouteConfig>({ enabled: false });
 
   // Design state
   const [design, setDesign] = useState<QRDesignOptions>({
@@ -274,6 +277,12 @@ export default function HomePage() {
                   setExpiryMode={setExpiryMode}
                   timeLimitPreset={timeLimitPreset}
                   setTimeLimitPreset={setTimeLimitPreset}
+                  pinProtected={pinProtected}
+                  setPinProtected={setPinProtected}
+                  pinCode={pinCode}
+                  setPinCode={setPinCode}
+                  smartRouting={smartRouting}
+                  setSmartRouting={setSmartRouting}
                   onOpenPricing={() => setIsPricingModalOpen(true)}
                   onOpenAuth={() => handleOpenAuth('login')}
                 />
@@ -286,6 +295,9 @@ export default function HomePage() {
                   design={design}
                   expiryMode={expiryMode}
                   timeLimitPreset={timeLimitPreset}
+                  pinProtected={pinProtected}
+                  pinCode={pinCode}
+                  smartRouting={smartRouting}
                   onAutoFixContrast={handleAutoFixContrast}
                   onOpenAuth={() => handleOpenAuth('login')}
                   onOpenPricing={() => setIsPricingModalOpen(true)}

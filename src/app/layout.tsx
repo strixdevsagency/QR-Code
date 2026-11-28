@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { AppProviders } from '../components/providers/AppProviders';
+import { FAQS } from '../constants/faqs';
 
 export const metadata: Metadata = {
-  title: 'Strix QR — Production-Grade Vector QR Code & 2D Matrix Engine',
-  description: 'Free, non-expiring vector QR code and 2D matrix engine by StrixDevs. Generate instant SVG, PDF, and PNG matrix codes with zero tracking and zero server dependencies.',
-  keywords: 'free qr code generator, permanent qr code, vector qr code svg, qr scanner online, wifi qr code generator, vcard qr code, print ready qr code, strix qr, strixdevs',
+  title: 'Free QR Code Generator — Permanent, Vector SVG & PDF | Strix QR',
+  description: 'Free QR code generator with zero expiration traps. Create custom, print-ready permanent vector SVG and 300+ DPI PDF QR codes for URLs, Wi-Fi, vCard, WhatsApp, and crypto with no sign-up required.',
   authors: [{ name: 'StrixDevs', url: 'https://strixdevs.com' }],
   metadataBase: new URL('https://qr.strixdevs.com'),
   alternates: {
@@ -19,14 +19,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     url: 'https://qr.strixdevs.com',
-    title: 'Strix QR — Production-Grade Vector QR Code & 2D Matrix Engine',
-    description: 'Generate custom, permanent QR codes with instant vector SVG and 300 DPI PDF exports. Encoded directly in your browser with zero redirects.',
+    title: 'Free QR Code Generator — Permanent, Vector SVG & PDF | Strix QR',
+    description: 'Free QR code generator with zero expiration traps. Create custom, print-ready permanent vector SVG and 300+ DPI PDF QR codes with no sign-up required.',
     siteName: 'Strix QR',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Strix QR — Production-Grade Vector QR Code & 2D Matrix Engine',
-    description: 'Production-ready vector QR code engine. 100% direct matrix encoding with instant SVG and PDF downloads.',
+    title: 'Free QR Code Generator — Permanent, Vector SVG & PDF | Strix QR',
+    description: 'Free QR code generator with zero expiration traps. Permanent vector SVG & 300+ DPI PDF exports with no sign-up required.',
   },
 };
 
@@ -39,37 +39,49 @@ export default function RootLayout({
     '@context': 'https://schema.org',
     '@graph': [
       {
+        '@type': 'Organization',
+        name: 'StrixDevs',
+        url: 'https://strixdevs.com',
+        logo: 'https://qr.strixdevs.com/favicon.svg',
+        sameAs: ['https://strixdevs.com', 'https://github.com/strix-devs'],
+      },
+      {
+        '@type': 'WebSite',
+        name: 'Strix QR',
+        url: 'https://qr.strixdevs.com',
+        description: 'Free QR code generator for permanent vector SVG and 300+ DPI PDF codes with zero expiration traps.',
+      },
+      {
         '@type': 'SoftwareApplication',
         name: 'Strix QR',
+        url: 'https://qr.strixdevs.com',
         operatingSystem: 'All',
-        applicationCategory: 'UtilitiesApplication',
+        applicationCategory: 'WebApplication',
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
         publisher: { '@type': 'Organization', name: 'StrixDevs', url: 'https://strixdevs.com' },
         description: 'A completely free, non-expiring QR code generator and camera scanner utility built by StrixDevs.',
+        featureList: [
+          'Direct static permanent QR code generation',
+          'Instant vector SVG and 300+ DPI PDF downloads',
+          'Wi-Fi, vCard, WhatsApp, URL, Text, and Crypto matrix encoding',
+          'Zero tracking and 100% in-browser generation',
+        ],
       },
       {
         '@type': 'FAQPage',
-        mainEntity: [
-          {
-            '@type': 'Question',
-            name: 'Do Strix QR codes expire after a trial period?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'No. Strix QR uses direct static encoding without intermediary redirect servers. Your QR codes will work indefinitely with zero recurring fees.',
-            },
+        mainEntity: FAQS.map((faq) => ({
+          '@type': 'Question',
+          name: faq.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: faq.answer,
           },
-          {
-            '@type': 'Question',
-            name: 'Is it safe to print these QR codes on business cards and restaurant menus?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'Yes. Strix QR exports print-shop ready vector SVG and PDF files with automatic Level H error correction.',
-            },
-          },
-        ],
+        })),
       },
     ],
   };
+
+    const adsensePubId = process.env.NEXT_PUBLIC_ADSENSE_PUB_ID || 'ca-pub-9387112526186086';
 
   return (
     <html lang="en">
@@ -78,13 +90,8 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        {process.env.NEXT_PUBLIC_ADSENSE_PUB_ID && (
-          <script
-            async
-            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${process.env.NEXT_PUBLIC_ADSENSE_PUB_ID}`}
-            crossOrigin="anonymous"
-          />
-        )}
+        {/* Google AdSense Ownership Verification Meta Tag (script loaded conditionally by AdSenseAutoManager) */}
+        <meta name="google-adsense-account" content={adsensePubId} />
       </head>
       <body className="bg-[#09090b] text-zinc-100 font-sans antialiased min-h-screen selection:bg-zinc-800 selection:text-white">
         <AppProviders>

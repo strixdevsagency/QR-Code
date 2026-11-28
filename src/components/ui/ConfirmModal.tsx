@@ -91,7 +91,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             disabled={isLoading}
             className="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white bg-zinc-800 hover:bg-zinc-700 transition cursor-pointer disabled:opacity-50"
           >
-            {cancelLabel}
+            {resolvedCancel}
           </button>
           <button
             type="button"
@@ -106,7 +106,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
                 : 'bg-[#38bdf8] text-[#09090b] hover:bg-[#38bdf8]/90 shadow-[#38bdf8]/20'
             }`}
           >
-            {isLoading ? 'Processing...' : confirmLabel}
+            {isLoading ? 'Processing...' : resolvedConfirm}
           </button>
         </div>
       </div>

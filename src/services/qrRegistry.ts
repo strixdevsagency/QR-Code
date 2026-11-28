@@ -179,7 +179,11 @@ export async function resolveDynamicQR(
   }
 
   // 6. Security & Safe URL check (SSRF / dangerous scheme defense)
-  if (cfg.destinationType === 'url') {
+  if (
+    cfg.destinationType === 'url' ||
+    destination.startsWith('http://') ||
+    destination.startsWith('https://')
+  ) {
     const safety = validateRedirectUrl(destination);
     if (!safety.safe) {
       return {
@@ -205,7 +209,20 @@ export async function resolveDynamicQR(
     dynamicConfig: updatedConfig,
   };
 
-  await registerQRCode(updatedQR);
+  registry.set(updatedQR.id, updatedQR);
+
+  if (isSupabaseConfigured() && supabase) {
+    try {
+      await supabase.rpc('increment_scan', {
+        p_code_id: updatedQR.id,
+        p_new_scans: newScans,
+        p_is_burned: shouldBurn,
+        p_burned_at: shouldBurn ? updatedConfig.burnedAt : null,
+      });
+    } catch {
+      // Fallback if RPC migration is pending
+    }
+  }
 
   return {
     status: 'success',

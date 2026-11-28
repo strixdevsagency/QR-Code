@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Download, Bookmark, Check } from 'lucide-react';
-import type { QRDesignOptions, QRType, ExpiryMode } from '../../types';
+import type { QRDesignOptions, QRType, ExpiryMode, SmartRouteConfig } from '../../types';
 import { QRCanvas } from './QRCanvas';
 import { ScannabilityGuard } from './ScannabilityGuard';
 import { DownloadDialog } from './DownloadDialog';
@@ -15,6 +15,9 @@ interface QRPreviewProps {
   design: QRDesignOptions;
   expiryMode: ExpiryMode;
   timeLimitPreset: string;
+  pinProtected?: boolean;
+  pinCode?: string;
+  smartRouting?: SmartRouteConfig;
   onAutoFixContrast: () => void;
   onOpenAuth: () => void;
   onOpenPricing?: () => void;
@@ -27,6 +30,9 @@ export const QRPreview: React.FC<QRPreviewProps> = ({
   design,
   expiryMode,
   timeLimitPreset,
+  pinProtected = false,
+  pinCode = '',
+  smartRouting,
   onAutoFixContrast,
   onOpenAuth,
   onOpenPricing,
@@ -38,6 +44,11 @@ export const QRPreview: React.FC<QRPreviewProps> = ({
   const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
   const [dynamicCodeId, setDynamicCodeId] = useState<string | null>(null);
 
+  // Invalidate stale dynamic redirect if destination, policy, or PIN changes
+  React.useEffect(() => {
+    setDynamicCodeId(null);
+  }, [payload, expiryMode, timeLimitPreset, pinProtected, pinCode]);
+
   // Status configuration
   const statusConfig = {
     lifetime: { text: 'Direct Matrix • Lifetime', color: 'text-[#38bdf8] bg-[#38bdf8]/10 border-[#38bdf8]/30' },
@@ -47,20 +58,28 @@ export const QRPreview: React.FC<QRPreviewProps> = ({
 
   // Helper to ensure an ephemeral dynamic record exists in db for download or save
   const ensureDynamicRecord = (targetUserId: string) => {
-    // Enforce 3 dynamic QR limit for Free tier
+    // Enforce 3 active dynamic QR limit for Free tier and Guests (expired/burned/revoked release slot)
     const isDynamic = expiryMode !== 'lifetime';
     if (isDynamic && user?.role !== 'admin' && user?.tier !== 'pro' && user?.tier !== 'enterprise') {
-      const existingUserQRs = user ? db.getUserQRs(user.id) : [];
-      const dynamicCount = existingUserQRs.filter((q) => q.isDynamic).length;
-      if (dynamicCount >= 3) {
+      const existingUserQRs = user ? db.getUserQRs(user.id) : db.getUserQRs('guest');
+      const activeDynamicCount = existingUserQRs.filter((q) => {
+        if (!q.isDynamic || !q.dynamicConfig) return false;
+        const c = q.dynamicConfig;
+        if (c.isRevoked || c.isBurned) return false;
+        if (c.mode === 'one_time' && (c.currentScans || 0) >= (c.maxScans || 1)) return false;
+        if (c.mode === 'time_limited' && c.expiresAt && Date.now() > new Date(c.expiresAt).getTime()) return false;
+        return true;
+      }).length;
+      if (activeDynamicCount >= 3) {
         onOpenPricing?.();
         return null;
       }
     }
 
     const isOneTime = expiryMode === 'one_time';
+    const presetSecMap: Record<string, number> = { '10m': 600, '1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800, '30d': 2592000 };
     const expiresAt = expiryMode === 'time_limited'
-      ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+      ? new Date(Date.now() + (presetSecMap[timeLimitPreset] || 86400) * 1000).toISOString()
       : undefined;
 
     const saved = db.saveQRCode({
@@ -78,6 +97,9 @@ export const QRPreview: React.FC<QRPreviewProps> = ({
         expiresAt,
         destinationType: payloadType,
         destinationPayload: payload,
+        pinProtected: Boolean(pinProtected),
+        pinCode: pinProtected ? (pinCode || '1234') : undefined,
+        smartRouting: smartRouting?.enabled ? smartRouting : undefined,
       },
     });
 
@@ -229,6 +251,7 @@ export const QRPreview: React.FC<QRPreviewProps> = ({
           format={downloadFormat}
           canvas={canvas}
           payload={effectivePayload}
+          design={design}
         />
       )}
     </div>

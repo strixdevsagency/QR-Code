@@ -34,6 +34,14 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const authHeader = request.headers.get('authorization');
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return NextResponse.json(
+      { error: 'Unauthorized: Admin authentication credentials required.' },
+      { status: 401 }
+    );
+  }
+
   try {
     const updates = await request.json();
     Object.assign(config, updates);

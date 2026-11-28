@@ -12,15 +12,12 @@ import {
   ToggleLeft,
   ToggleRight,
   Search,
-  Filter,
-  CheckCircle2,
-  AlertCircle,
   X,
 } from 'lucide-react';
 import { db } from '../../services/db';
 import { LicenseCode, UserTier, LicenseDuration } from '../../types';
 import { Button } from '../ui/Button';
-import { Input, Textarea } from '../ui/Input';
+import { Input } from '../ui/Input';
 import { ConfirmModal } from '../ui/ConfirmModal';
 import { playTactileClick, playVictoryFanfare } from '../../utils/audioFeedback';
 
@@ -30,6 +27,7 @@ export const LicenseManager: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [codeToDelete, setCodeToDelete] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // New code form state
   const [formData, setFormData] = useState({
@@ -142,6 +140,21 @@ export const LicenseManager: React.FC = () => {
   const handleDeleteCode = (id: string) => {
     playTactileClick();
     setCodeToDelete(id);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!codeToDelete) return;
+    playTactileClick();
+    setIsDeleting(true);
+    try {
+      await db.deleteLicenseCodeAsync(codeToDelete);
+      setCodes(db.getLicenseCodes());
+      setCodeToDelete(null);
+    } catch (err) {
+      console.error('Failed to delete license code:', err);
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const filteredCodes = codes.filter((c) => {
@@ -593,14 +606,11 @@ export const LicenseManager: React.FC = () => {
       {/* Delete Code Confirmation Modal */}
       <ConfirmModal
         isOpen={!!codeToDelete}
-        onClose={() => setCodeToDelete(null)}
-        onConfirm={() => {
-          if (codeToDelete) {
-            db.deleteLicenseCode(codeToDelete);
-            refreshCodes();
-            setCodeToDelete(null);
-          }
+        onClose={() => {
+          if (!isDeleting) setCodeToDelete(null);
         }}
+        onConfirm={handleConfirmDelete}
+        isLoading={isDeleting}
         title="Delete License Key"
         message="Are you sure you want to permanently delete this license code? Any unredeemed vouchers with this key will become invalid."
         confirmLabel="Delete Code"

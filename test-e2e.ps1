@@ -163,7 +163,7 @@ try {
         tier = "pro"
     } | ConvertTo-Json
 
-    $webhookRes = Invoke-RestMethod -Uri 'http://127.0.0.1:3005/api/webhooks/payment' -Method Post -Body $webhookPayload -ContentType 'application/json' -TimeoutSec 10
+    $webhookRes = Invoke-RestMethod -Uri 'http://127.0.0.1:3005/api/webhooks/payment' -Method Post -Body $webhookPayload -Headers @{ 'x-strix-webhook-secret' = 'strix_local_dev_test' } -ContentType 'application/json' -TimeoutSec 10
     if ($webhookRes.received -eq $true) {
         Write-Host " PASS (Received: $($webhookRes.received))" -ForegroundColor Green
     } else {

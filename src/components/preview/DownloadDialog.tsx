@@ -4,6 +4,12 @@ import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { playVictoryFanfare } from '../../utils/audioFeedback';
 import { useAuth } from '../../context/AuthContext';
+import type { QRDesignOptions } from '../../types';
+import {
+  exportRealVectorSvg,
+  exportHighResPdf,
+  exportHighResPng,
+} from '../../utils/qrExport';
 
 interface DownloadDialogProps {
   isOpen: boolean;
@@ -11,6 +17,7 @@ interface DownloadDialogProps {
   format: 'png' | 'svg' | 'pdf';
   canvas: HTMLCanvasElement | null;
   payload?: string;
+  design?: QRDesignOptions;
 }
 
 export const DownloadDialog: React.FC<DownloadDialogProps> = ({
@@ -18,12 +25,15 @@ export const DownloadDialog: React.FC<DownloadDialogProps> = ({
   onClose,
   format,
   canvas,
+  payload,
+  design,
 }) => {
   const { user, isAdmin } = useAuth();
   const isProOrAdmin = isAdmin || user?.tier === 'pro' || user?.tier === 'enterprise';
 
   const [timer, setTimer] = useState<number>(isProOrAdmin ? 0 : 3);
   const [ready, setReady] = useState<boolean>(isProOrAdmin);
+  const [isExporting, setIsExporting] = useState<boolean>(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -53,48 +63,30 @@ export const DownloadDialog: React.FC<DownloadDialogProps> = ({
   }, [isOpen, isProOrAdmin]);
 
   const handleDownload = async () => {
-    if (!canvas) return;
+    setIsExporting(true);
     const fileName = `strix-qr-${Date.now()}`;
+    const targetPayload = payload || 'https://strixdevs.com';
 
-    if (format === 'png') {
-      const link = document.createElement('a');
-      link.download = `${fileName}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-    } else if (format === 'svg') {
-      const imgData = canvas.toDataURL('image/png');
-      const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300"><image href="${imgData}" width="300" height="300"/></svg>`;
-      const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.download = `${fileName}.svg`;
-      link.href = url;
-      link.click();
-      URL.revokeObjectURL(url);
-    } else if (format === 'pdf') {
-      const { default: jsPDF } = await import('jspdf');
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-      pdf.setFontSize(18);
-      pdf.setTextColor(15, 23, 42);
-      pdf.text('Strix QR — Print-Ready Document', 20, 25);
-      pdf.setFontSize(10);
-      pdf.setTextColor(100, 116, 139);
-      pdf.text('Vector Matrix Output • Engineered by StrixDevs (strixdevs.com)', 20, 32);
-      pdf.addImage(imgData, 'PNG', 45, 55, 120, 120);
-      pdf.setDrawColor(203, 213, 225);
-      pdf.roundedRect(20, 190, 170, 35, 3, 3);
-      pdf.setFontSize(10);
-      pdf.setTextColor(30, 41, 59);
-      pdf.text('Commercial Print Instructions:', 25, 200);
-      pdf.setFontSize(8.5);
-      pdf.setTextColor(100, 116, 139);
-      pdf.text('• Print-tested for business cards, restaurant menus, table tents, and storefront windows.', 25, 207);
-      pdf.text('• Guaranteed direct permanent encoding. Never expires, zero server dependency.', 25, 214);
-      pdf.save(`${fileName}.pdf`);
+    try {
+      if (format === 'svg') {
+        await exportRealVectorSvg(targetPayload, design, fileName);
+      } else if (format === 'pdf') {
+        await exportHighResPdf(targetPayload, design, fileName, canvas);
+      } else {
+        await exportHighResPng(targetPayload, design, fileName, canvas);
+      }
+    } catch {
+      // Fallback: direct canvas download if high-res engine encounters issues
+      if (canvas) {
+        const link = document.createElement('a');
+        link.download = `${fileName}.${format === 'svg' ? 'png' : format}`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      }
+    } finally {
+      setIsExporting(false);
+      onClose();
     }
-
-    onClose();
   };
 
   return (
@@ -113,7 +105,7 @@ export const DownloadDialog: React.FC<DownloadDialogProps> = ({
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase font-mono tracking-widest text-[#38bdf8] font-bold flex items-center gap-1">
                 <Sparkles className="w-3 h-3" />
-                Direct Partner Highlight
+                StrixDevs Promo
               </span>
               <span className="text-[10px] text-zinc-500 font-mono">Free Starter Tool</span>
             </div>
@@ -139,11 +131,12 @@ export const DownloadDialog: React.FC<DownloadDialogProps> = ({
             <Button
               variant="primary"
               fullWidth
+              disabled={isExporting}
               onClick={handleDownload}
               className="py-3 font-bold text-sm shadow-xl flex items-center justify-center gap-2"
             >
               <Download className="w-4 h-4" />
-              Download {format.toUpperCase()} Package Now
+              {isExporting ? 'Generating High-Res Package...' : `Download ${format.toUpperCase()} Package Now`}
             </Button>
           ) : (
             <div className="space-y-2">

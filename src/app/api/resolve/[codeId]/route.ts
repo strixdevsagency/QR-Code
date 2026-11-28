@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { checkRateLimit } from '@/utils/security';
 import { resolveDynamicQR } from '@/services/qrRegistry';
+import { recordScanEvent } from '@/services/scanAnalytics';
 
 export async function GET(
   request: Request,
@@ -31,24 +32,75 @@ export async function GET(
     userAgent,
   });
 
+  if (result.status === 'success') {
+    await recordScanEvent({
+      codeId,
+      userId: result.record?.userId,
+      headers: request.headers,
+    });
+  }
+
   if (result.status === 'not_found') {
-    return NextResponse.json({ status: 'not_found' }, { status: 404 });
+    return NextResponse.json(
+      { status: 'not_found' },
+      {
+        status: 404,
+        headers: { 'Cache-Control': 'no-store, max-age=0' },
+      }
+    );
   }
 
   if (result.status === 'blocked') {
     return NextResponse.json(
       { status: 'blocked', error: result.error || 'Destination blocked' },
-      { status: 400 }
+      {
+        status: 400,
+        headers: { 'Cache-Control': 'no-store, max-age=0' },
+      }
     );
   }
 
+  // Security: Never leak the destination payload or PIN code on 403 pin_required!
   if (result.status === 'pin_required') {
-    return NextResponse.json({ status: 'pin_required', record: result.record }, { status: 403 });
+    return NextResponse.json(
+      {
+        status: 'pin_required',
+        title: result.record?.title || 'PIN Protected QR Code',
+        requiresPin: true,
+      },
+      {
+        status: 403,
+        headers: {
+          'Cache-Control': 'private, no-cache, no-store, must-revalidate',
+          Pragma: 'no-cache',
+        },
+      }
+    );
   }
 
-  return NextResponse.json(result, {
-    headers: {
-      'Cache-Control': 'public, s-maxage=5, stale-while-revalidate=30',
+  // Safe sanitized record output — never send raw pinCode to client even on success
+  const sanitizedRecord = result.record
+    ? {
+        ...result.record,
+        dynamicConfig: result.record.dynamicConfig
+          ? {
+              ...result.record.dynamicConfig,
+              pinCode: undefined,
+            }
+          : undefined,
+      }
+    : undefined;
+
+  return NextResponse.json(
+    {
+      ...result,
+      record: sanitizedRecord,
     },
-  });
+    {
+      headers: {
+        'Cache-Control': 'private, no-cache, no-store, must-revalidate',
+        Pragma: 'no-cache',
+      },
+    }
+  );
 }

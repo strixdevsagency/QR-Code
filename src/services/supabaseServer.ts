@@ -34,3 +34,31 @@ export function getServerSupabase(authHeader?: string | null): SupabaseClient | 
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
+
+export interface VerifiedUser {
+  id: string;
+  email: string | null;
+}
+
+/**
+ * Validates the caller's Authorization Bearer JWT and returns the verified identity.
+ * Returns null when the header is missing, malformed, or the token is invalid/expired.
+ */
+export async function resolveVerifiedUser(authHeader?: string | null): Promise<VerifiedUser | null> {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  const token = authHeader.slice(7).trim();
+  if (!token) return null;
+
+  const sb = getServerSupabase(authHeader);
+  if (!sb) return null;
+
+  try {
+    const { data, error } = await sb.auth.getUser(token);
+    if (!error && data?.user?.id) {
+      return { id: data.user.id, email: data.user.email ?? null };
+    }
+  } catch {
+    // Invalid or expired JWT
+  }
+  return null;
+}

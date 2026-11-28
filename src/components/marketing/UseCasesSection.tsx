@@ -2,6 +2,7 @@ import React from 'react';
 import { Utensils, Package, Calendar, Coins, UserSquare2, Wifi, Layers, ShieldCheck } from 'lucide-react';
 
 interface UseCaseItem {
+  key: string;
   icon: React.ReactNode;
   title: string;
   badge: string;
@@ -11,6 +12,7 @@ interface UseCaseItem {
 
 const USE_CASES: UseCaseItem[] = [
   {
+    key: 'dining',
     icon: <Utensils className="w-5 h-5 text-emerald-400" aria-hidden="true" />,
     title: 'Hospitality & Dining',
     badge: 'Lifetime Static',
@@ -18,6 +20,7 @@ const USE_CASES: UseCaseItem[] = [
     color: 'emerald',
   },
   {
+    key: 'packaging',
     icon: <Package className="w-5 h-5 text-blue-400" aria-hidden="true" />,
     title: 'Commercial Product Packaging',
     badge: '300 DPI Vector',
@@ -25,6 +28,7 @@ const USE_CASES: UseCaseItem[] = [
     color: 'blue',
   },
   {
+    key: 'wifi',
     icon: <Wifi className="w-5 h-5 text-cyan-400" aria-hidden="true" />,
     title: 'Instant Guest Wi-Fi Onboarding',
     badge: 'Zero Password Typing',
@@ -32,6 +36,7 @@ const USE_CASES: UseCaseItem[] = [
     color: 'cyan',
   },
   {
+    key: 'crypto',
     icon: <Coins className="w-5 h-5 text-amber-400" aria-hidden="true" />,
     title: 'Cryptocurrency Transactions',
     badge: 'High Optical Lock',
@@ -39,6 +44,7 @@ const USE_CASES: UseCaseItem[] = [
     color: 'amber',
   },
   {
+    key: 'vcard',
     icon: <UserSquare2 className="w-5 h-5 text-indigo-400" aria-hidden="true" />,
     title: 'Executive Digital vCards',
     badge: 'Direct Phone Address Book',
@@ -46,6 +52,7 @@ const USE_CASES: UseCaseItem[] = [
     color: 'indigo',
   },
   {
+    key: 'bulk',
     icon: <Layers className="w-5 h-5 text-purple-400" aria-hidden="true" />,
     title: 'Batch Inventory & Asset Tags',
     badge: 'Bulk CSV Processing',
@@ -54,7 +61,17 @@ const USE_CASES: UseCaseItem[] = [
   },
 ];
 
-export const UseCasesSection: React.FC = () => {
+interface UseCasesSectionProps {
+  title?: string;
+  subtitle?: string;
+  keys?: string[];
+}
+
+export const UseCasesSection: React.FC<UseCasesSectionProps> = ({ title, subtitle, keys }) => {
+  const items = keys && keys.length > 0
+    ? keys.map((k) => USE_CASES.find((u) => u.key === k)).filter((u): u is UseCaseItem => Boolean(u))
+    : USE_CASES;
+
   return (
     <section id="use-cases" className="my-20 max-w-5xl mx-auto px-4 scroll-mt-24">
       <div className="text-center mb-12">
@@ -63,17 +80,17 @@ export const UseCasesSection: React.FC = () => {
           <span>Industry Solutions</span>
         </div>
         <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-[-0.03em] bg-gradient-to-b from-white via-zinc-100 to-zinc-400 bg-clip-text text-transparent">
-          Engineered for Real-World Deployments
+          {title || 'Engineered for Real-World Deployments'}
         </h2>
         <p className="text-zinc-400 max-w-2xl mx-auto mt-2.5 text-xs sm:text-sm leading-relaxed text-balance">
-          Discover why businesses, developers, and creative agencies worldwide rely on Strix QR for high-visibility physical prints and seamless digital touchpoints.
+          {subtitle || 'Discover why businesses, developers, and creative agencies worldwide rely on Strix QR for high-visibility physical prints and seamless digital touchpoints.'}
         </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-        {USE_CASES.map((item, idx) => (
+        {items.map((item) => (
           <div
-            key={idx}
+            key={item.key}
             className="p-5 sm:p-6 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-zinc-900/60 to-zinc-950/60 backdrop-blur-xl hover:border-white/20 transition-all duration-200 group flex flex-col justify-between"
           >
             <div>

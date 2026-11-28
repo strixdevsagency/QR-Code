@@ -52,9 +52,9 @@ export async function signUpWithEmail(
   password: string,
   name: string,
   role: 'user' | 'admin' = 'user'
-): Promise<{ user: SupabaseUser | null; error: Error | null }> {
+): Promise<{ user: SupabaseUser | null; session: import('@supabase/supabase-js').Session | null; error: Error | null }> {
   if (!supabase) {
-    return { user: null, error: new Error('Supabase is not configured') };
+    return { user: null, session: null, error: new Error('Supabase is not configured') };
   }
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -66,7 +66,7 @@ export async function signUpWithEmail(
       },
     },
   });
-  return { user: data.user, error };
+  return { user: data.user, session: data.session, error };
 }
 
 /**

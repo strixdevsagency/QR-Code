@@ -509,14 +509,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
       }
       try {
+        const session = await getActiveSession();
+        const token = session?.access_token;
+        if (!token) {
+          return { success: false, error: 'Your session expired. Please sign in again and retry.' };
+        }
         const res = await fetch('/api/licenses/redeem', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            code: cleanKey,
-            userId: user?.id,
-            email: user?.email,
-          }),
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ code: cleanKey }),
         });
         const data = await res.json();
         if (!res.ok || !data.success) {

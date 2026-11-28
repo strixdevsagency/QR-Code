@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { checkRateLimit } from '@/utils/security';
 import { supabase, isSupabaseConfigured } from '@/services/supabase';
+import { resolveVerifiedUser } from '@/services/supabaseServer';
 
 export async function POST(request: Request) {
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
@@ -19,8 +20,6 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const rawCode = String(body.code || '').trim().toUpperCase();
-    const userId = body.userId ? String(body.userId) : '';
-    const email = body.email ? String(body.email).trim().toLowerCase() : null;
 
     if (!rawCode) {
       return NextResponse.json({ error: 'License key is required.' }, { status: 400 });
@@ -33,10 +32,20 @@ export async function POST(request: Request) {
       );
     }
 
+    // Redemption requires a verified session — identity comes from the JWT only,
+    // never from the request body, so seats can only be bound to real accounts.
+    const verifiedUser = await resolveVerifiedUser(request.headers.get('authorization'));
+    if (!verifiedUser) {
+      return NextResponse.json(
+        { error: 'Please sign in to redeem a license key.' },
+        { status: 401 }
+      );
+    }
+
     const { data, error } = await supabase.rpc('redeem_license_code', {
       p_code: rawCode,
-      p_user_id: userId || email || '',
-      p_email: email,
+      p_user_id: verifiedUser.id,
+      p_email: verifiedUser.email,
     });
 
     if (error) {

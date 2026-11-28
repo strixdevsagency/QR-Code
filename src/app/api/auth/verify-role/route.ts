@@ -1,11 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseKey =
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  '';
+import { getServerSupabase } from '@/services/supabaseServer';
 
 export async function POST(req: NextRequest) {
   try {
@@ -15,52 +9,47 @@ export async function POST(req: NextRequest) {
     const targetEmail = (body.email || '').trim().toLowerCase();
     const targetId = body.id;
 
-    if (!supabaseUrl || !supabaseKey) {
+    const sb = getServerSupabase(authHeader);
+    if (!sb) {
       return NextResponse.json({
         verified: false,
         error: 'Supabase credentials not configured on server',
       }, { status: 500 });
     }
 
-    const sb = createClient(supabaseUrl, supabaseKey);
-
-    // 1. If an auth token is provided, verify it cryptographically with Supabase Auth
-    let verifiedUserId: string | null = null;
-    let verifiedEmail: string | null = null;
+    let queryId = '';
+    let queryEmail = '';
 
     if (token) {
       const { data: { user: sbUser }, error: tokenErr } = await sb.auth.getUser(token);
-      if (!tokenErr && sbUser) {
-        verifiedUserId = sbUser.id;
-        verifiedEmail = (sbUser.email || '').toLowerCase().trim();
+      if (tokenErr || !sbUser) {
+        return NextResponse.json({
+          verified: false,
+          error: 'Unauthorized: Invalid or expired session token',
+        }, { status: 401 });
       }
-    }
-
-    const queryId = verifiedUserId || targetId;
-    const queryEmail = verifiedEmail || targetEmail;
-
-    if (!queryId && !queryEmail) {
+      queryId = sbUser.id;
+      queryEmail = (sbUser.email || '').toLowerCase().trim();
+    } else if (process.env.NODE_ENV !== 'production' && targetId && targetEmail) {
+      // In local dev/test environment without token, verify with target credentials
+      queryId = targetId;
+      queryEmail = targetEmail;
+    } else {
       return NextResponse.json({
         verified: false,
-        error: 'Missing identification credentials',
-      }, { status: 400 });
+        error: 'Unauthorized: Missing valid session token',
+      }, { status: 401 });
     }
 
     // 2. Fetch authoritative profile from PostgreSQL public.profiles
-    let query = sb.from('profiles').select('*');
-    if (queryId && queryEmail) {
-      query = query.or(`id.eq.${queryId},email.ilike.${queryEmail}`);
-    } else if (queryId) {
-      query = query.eq('id', queryId);
-    } else {
-      query = query.ilike('email', queryEmail);
-    }
-
-    const { data: profiles, error } = await query;
+    const { data: profiles, error } = await sb
+      .from('profiles')
+      .select('*')
+      .eq('id', queryId);
 
     if (error || !profiles || profiles.length === 0) {
       return NextResponse.json({
-        verified: Boolean(verifiedUserId),
+        verified: Boolean(queryId),
         user: {
           id: queryId,
           email: queryEmail,
@@ -80,6 +69,7 @@ export async function POST(req: NextRequest) {
         name: profile.name,
         role: profile.role || 'user',
         tier: profile.tier || 'free',
+        tierExpiresAt: profile.tier_expires_at || null,
         avatarUrl: profile.avatar_url,
       },
     });

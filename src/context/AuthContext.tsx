@@ -32,7 +32,7 @@ interface AuthContextType {
   updateUserRole: (userId: string, role: UserRole) => Promise<void>;
   refreshUser: () => Promise<void>;
   updateProfile: (updates: { name?: string; avatarUrl?: string }) => Promise<{ success: boolean; error?: string }>;
-  activateLicenseKey: (key: string) => {
+  activateLicenseKey: (key: string) => Promise<{
     success: boolean;
     tier?: UserTier;
     error?: string;
@@ -40,7 +40,7 @@ interface AuthContextType {
     remainingUses?: number;
     durationDays?: number;
     tierExpiresAt?: string | null;
-  };
+  }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -88,18 +88,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           // Prefer exact id match, otherwise email match
           const profile = profiles.find((p: any) => p.id === sbUser.id) || profiles[0];
 
-          // Priority 1: Respect the role explicitly set in public.profiles!
+          // Priority 1: Respect the role & tier explicitly set in public.profiles!
           if (profile.role) {
             role = profile.role as UserRole;
           }
-          if (activeLicense && role !== 'admin') {
-            tier = activeLicense.tier;
-            // Mirror active license to profiles
-            if (profile.tier !== tier) {
-              supabase.from('profiles').update({ tier, updated_at: new Date().toISOString() }).eq('email', email);
-            }
-          } else if (profile.tier) {
+          if (profile.tier) {
             tier = profile.tier as UserTier;
+          }
+          if (profile.tier_expires_at !== undefined) {
+            tierExpiresAt = profile.tier_expires_at;
           }
           if (profile.name) {
             name = profile.name;
@@ -320,7 +317,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!password) {
         return { success: false, error: 'Please enter a password with at least 6 characters.' };
       }
-      const role: UserRole = email.toLowerCase().endsWith('@strixdevs.com') ? 'admin' : 'user';
+      const role: UserRole = 'user';
       const { user: sbUser, error } = await signUpWithEmail(email, password, name, role);
       if (error) {
         return { success: false, error: error.message };
@@ -491,9 +488,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   /**
-   * Activate Pro/Enterprise with a single-use or team redemption code with duration & session preservation
+   * Activate Pro with a server-verified redemption code (with offline fallback if Supabase unconfigured)
    */
-  const activateLicenseKey = (key: string): {
+  const activateLicenseKey = async (key: string): Promise<{
     success: boolean;
     tier?: UserTier;
     error?: string;
@@ -501,20 +498,76 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     remainingUses?: number;
     durationDays?: number;
     tierExpiresAt?: string | null;
-  } => {
+  }> => {
     const cleanKey = key.trim().toUpperCase();
-    const result = db.redeemLicenseCode(cleanKey, user?.email);
 
+    if (isCloud) {
+      try {
+        const res = await fetch('/api/licenses/redeem', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code: cleanKey,
+            userId: user?.id,
+            email: user?.email,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          return {
+            success: false,
+            error: data.error || 'Invalid license key. Please check the code provided by StrixDevs.',
+          };
+        }
+
+        const activeTier: UserTier = data.tier || 'pro';
+        const tierExpiresAt: string | null = data.tierExpiresAt ?? null;
+        const activeUser: User = user
+          ? { ...user, tier: activeTier, tierExpiresAt, activeRedeemedCode: cleanKey }
+          : {
+              id: `pro_license_${Date.now()}`,
+              name: 'Pro License Member',
+              email: 'pro-member@strixdevs.com',
+              role: 'user',
+              tier: activeTier,
+              tierExpiresAt,
+              activeRedeemedCode: cleanKey,
+              createdAt: new Date().toISOString(),
+            };
+
+        setUser(activeUser);
+        db.setCurrentUser(activeUser);
+        db.saveUserProfile(activeUser);
+        db.saveActiveLicenseSession({
+          code: cleanKey,
+          tier: activeTier,
+          tierExpiresAt,
+          activatedAt: new Date().toISOString(),
+          email: activeUser.email,
+        });
+
+        return {
+          success: true,
+          tier: activeTier,
+          isTeamCode: data.isTeamCode,
+          remainingUses: data.remainingUses,
+          durationDays: data.durationDays,
+          tierExpiresAt,
+        };
+      } catch {
+        return {
+          success: false,
+          error: 'Unable to reach license server. Please try again.',
+        };
+      }
+    }
+
+    const result = db.redeemLicenseCode(cleanKey, user?.email);
     if (result.success && result.tier) {
       const activeTier: UserTier = result.tier;
       const tierExpiresAt = result.tierExpiresAt ?? null;
       const activeUser: User = user
-        ? {
-            ...user,
-            tier: activeTier,
-            tierExpiresAt,
-            activeRedeemedCode: cleanKey,
-          }
+        ? { ...user, tier: activeTier, tierExpiresAt, activeRedeemedCode: cleanKey }
         : {
             id: `pro_license_${Date.now()}`,
             name: 'Pro License Member',
@@ -530,32 +583,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       db.setCurrentUser(activeUser);
       db.saveUserProfile(activeUser);
       db.updateUserTier(activeUser.id, activeTier, tierExpiresAt, cleanKey);
-
-      // Persist to Supabase so it NEVER vanishes on page reload / refresh
-      if (isCloud && supabase) {
-        // 1. Update public.profiles
-        supabase
-          .from('profiles')
-          .update({
-            tier: activeTier,
-            updated_at: new Date().toISOString(),
-          })
-          .or(`id.eq.${activeUser.id},email.ilike.${activeUser.email.toLowerCase().trim()}`)
-          .then(({ error }) => {
-            if (error) console.warn('[Strix Auth] Profile tier update notice:', error);
-          });
-
-        // 2. Update Supabase Auth user_metadata
-        supabase.auth
-          .updateUser({
-            data: {
-              tier: activeTier,
-              tierExpiresAt,
-              activeRedeemedCode: cleanKey,
-            },
-          })
-          .catch(() => {});
-      }
 
       return {
         success: true,

@@ -49,8 +49,8 @@ BEGIN
         new.id::text,
         new.email,
         COALESCE(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)),
-        COALESCE(new.raw_user_meta_data->>'role', CASE WHEN new.email ILIKE '%@strixdevs.com' THEN 'admin' ELSE 'user' END),
-        COALESCE(new.raw_user_meta_data->>'tier', CASE WHEN new.email ILIKE '%@strixdevs.com' THEN 'enterprise' ELSE 'free' END),
+        'user',
+        'free',
         new.raw_user_meta_data->>'avatar_url',
         now(),
         now()
@@ -116,8 +116,8 @@ VALUES
     FALSE,
     NULL,
     'Get Started Free',
-    '["Unlimited static QR codes (URL, Wi-Fi, vCard, WhatsApp, etc.)", "High-resolution PNG & SVG vector downloads", "1 active Dynamic QR code (up to 250 lifetime scans)", "Basic styling (dots, corners, gradients, preset badges)", "Real-time ISO scannability verification guard", "Standard web browser redirection", "Ad-Supported Studio Experience (Standard Banners)"]'::jsonb,
-    '{"dynamicQRs": 1, "monthlyScans": 250, "bulkGeneration": false, "customLogos": 0, "vectorPdf": false, "smartRouting": false, "analytics": "basic", "adFree": false}'::jsonb,
+    '["Unlimited static QR codes (URL, Wi-Fi, vCard, WhatsApp, etc.)", "High-resolution PNG, Vector SVG & 300+ DPI PDF downloads", "3 active Dynamic QR codes (one-time or time-limited)", "Custom styling (dots, corners, gradients, preset badges)", "Real-time ISO scannability verification guard", "Ad-Supported Studio Experience"]'::jsonb,
+    '{"dynamicQRs": 3, "monthlyScans": "unlimited", "bulkGeneration": false, "customLogos": 0, "vectorPdf": true, "smartRouting": false, "analytics": "basic", "adFree": false}'::jsonb,
     TRUE,
     1
 ),
@@ -131,24 +131,24 @@ VALUES
     TRUE,
     'Most Popular',
     'Upgrade to Pro',
-    '["Unlimited Dynamic QR codes (update destination anytime)", "Unlimited Scans with zero rate throttles", "Smart Conditional Routing (iOS / Android / time-scheduled)", "Security: PIN code protection & one-time burnable modes", "Advanced Print Exports: CMYK EPS & 300+ DPI Vector PDF", "Personal Brand Logo Library (upload unlimited logos)", "Detailed Geolocation & Device scan analytics", "Completely Ad-Free studio experience"]'::jsonb,
-    '{"dynamicQRs": "unlimited", "monthlyScans": "unlimited", "bulkGeneration": false, "customLogos": "unlimited", "vectorPdf": true, "smartRouting": true, "analytics": "advanced", "adFree": true}'::jsonb,
+    '["Unlimited Dynamic QR codes (one-time or time-limited)", "Bulk QR Studio: batch CSV generation with ZIP download", "Security: PIN code protection & one-time burnable modes", "Personal Brand Logo Library (upload unlimited logos)", "Instant downloads with zero countdowns", "Scan count & vault analytics dashboard", "Completely Ad-Free studio experience"]'::jsonb,
+    '{"dynamicQRs": "unlimited", "monthlyScans": "unlimited", "bulkGeneration": true, "customLogos": "unlimited", "vectorPdf": true, "smartRouting": false, "analytics": "advanced", "adFree": true}'::jsonb,
     TRUE,
     2
 ),
 (
     'enterprise',
     'Agency & Scale',
-    'For marketing agencies, high-volume campaigns, and teams',
+    'Legacy internal tier (mapped to Pro capabilities)',
     29,
     22,
     249,
     FALSE,
     'High Volume',
-    'Get Enterprise',
-    '["Everything in Pro tier", "Bulk QR Generator: 10,000+ codes via CSV/Excel with ZIP download", "Custom Short Domain branding (e.g. qr.yourdomain.com)", "Team multi-seat collaboration & workspace sharing", "Developer REST API access for automated programmatic generation", "Custom webhook triggers on scan events", "Dedicated priority SLA support & onboarding"]'::jsonb,
-    '{"dynamicQRs": "unlimited", "monthlyScans": "unlimited", "bulkGeneration": true, "customLogos": "unlimited", "vectorPdf": true, "smartRouting": true, "analytics": "enterprise", "adFree": true}'::jsonb,
-    TRUE,
+    'Upgrade to Pro',
+    '["Everything in Pro tier"]'::jsonb,
+    '{"dynamicQRs": "unlimited", "monthlyScans": "unlimited", "bulkGeneration": true, "customLogos": "unlimited", "vectorPdf": true, "smartRouting": false, "analytics": "advanced", "adFree": true}'::jsonb,
+    FALSE,
     3
 )
 ON CONFLICT (id) DO NOTHING;
@@ -170,14 +170,29 @@ CREATE TABLE IF NOT EXISTS public.license_codes (
 );
 
 CREATE INDEX IF NOT EXISTS idx_license_codes_code ON public.license_codes (code);
+ALTER TABLE public.license_codes ADD COLUMN IF NOT EXISTS duration_days INTEGER NOT NULL DEFAULT 0;
 
--- Seed Initial Universal License Keys
-INSERT INTO public.license_codes (id, code, tier, max_uses, used_count, used_by_emails, customer_email, customer_name, notes, is_active)
-VALUES
-('lic_init_1', 'STRIX-PRO', 'pro', 9999, 0, '[]'::jsonb, 'admin@strixdevs.com', 'Admin Demo VIP', 'Initial Master Demo Pro Key', TRUE),
-('lic_init_2', 'STRIX2026', 'pro', 9999, 0, '[]'::jsonb, 'admin@strixdevs.com', 'Promo 2026', 'Yearly Campaign Master Key', TRUE),
-('lic_init_3', 'PRO-PASS', 'pro', 9999, 0, '[]'::jsonb, 'admin@strixdevs.com', 'Pro Pass', 'Standard Pass Key', TRUE)
-ON CONFLICT (code) DO NOTHING;
+-- Seed Initial Universal License Keys: None (Admin generates real keys)
+-- (Bundled demo keys removed for production security)
+
+-- Ensure profiles supports subscription expiration
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS tier_expires_at TIMESTAMP WITH TIME ZONE;
+
+-- 5B. SCAN EVENTS TELEMETRY TABLE (90-Day Pro Analytics)
+CREATE TABLE IF NOT EXISTS public.scan_events (
+    id TEXT PRIMARY KEY,
+    code_id TEXT NOT NULL,
+    user_id TEXT,
+    country TEXT NOT NULL DEFAULT 'Unknown',
+    device_type TEXT NOT NULL DEFAULT 'Desktop',
+    os TEXT NOT NULL DEFAULT 'Unknown',
+    browser TEXT NOT NULL DEFAULT 'Unknown',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_scan_events_code_id ON public.scan_events (code_id);
+CREATE INDEX IF NOT EXISTS idx_scan_events_user_id ON public.scan_events (user_id);
+CREATE INDEX IF NOT EXISTS idx_scan_events_created_at ON public.scan_events (created_at);
 
 -- 6. PACKAGE PURCHASE ORDERS & INQUIRIES TABLE
 CREATE TABLE IF NOT EXISTS public.package_orders (
@@ -259,32 +274,44 @@ END $$;
 
 -- 10. ROW LEVEL SECURITY (RLS) POLICIES & ACCESS CONTROL
 -- Helper function to check if the caller is an administrator
+-- Security: Never trust user_metadata (client-writable). Use app_metadata or DB profiles.role only.
 CREATE OR REPLACE FUNCTION public.is_admin()
 RETURNS boolean AS $$
 BEGIN
     RETURN (
-        (COALESCE(auth.jwt() ->> 'role', '') = 'admin') OR
         (COALESCE(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'admin') OR
-        (COALESCE(auth.jwt() -> 'user_metadata' ->> 'role', '') = 'admin') OR
         EXISTS (
-            SELECT 1 FROM public.profiles 
+            SELECT 1 FROM public.profiles
             WHERE id = auth.uid()::text AND role = 'admin'
         )
     );
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER STABLE;
 
--- Secure License Code Redemption RPC
-CREATE OR REPLACE FUNCTION public.redeem_license_code(p_code TEXT, p_user_id TEXT)
+-- Secure License Code Redemption RPC (atomic, handles duration_days & tier_expires_at)
+CREATE OR REPLACE FUNCTION public.redeem_license_code(
+    p_code TEXT,
+    p_user_id TEXT,
+    p_email TEXT DEFAULT NULL
+)
 RETURNS JSONB AS $$
 DECLARE
     v_code RECORD;
+    v_duration_days INTEGER;
+    v_tier_expires_at TIMESTAMP WITH TIME ZONE;
+    v_target_tier TEXT;
+    v_actor TEXT;
 BEGIN
     SELECT * INTO v_code FROM public.license_codes
-    WHERE upper(trim(code)) = upper(trim(p_code)) AND is_active = TRUE;
+    WHERE upper(trim(code)) = upper(trim(p_code))
+    FOR UPDATE;
 
     IF NOT FOUND THEN
-        RETURN jsonb_build_object('success', false, 'error', 'Invalid or inactive license key.');
+        RETURN jsonb_build_object('success', false, 'error', 'Invalid license key.');
+    END IF;
+
+    IF NOT v_code.is_active THEN
+        RETURN jsonb_build_object('success', false, 'error', 'This license key has been deactivated.');
     END IF;
 
     IF v_code.expires_at IS NOT NULL AND v_code.expires_at < now() THEN
@@ -295,23 +322,73 @@ BEGIN
         RETURN jsonb_build_object('success', false, 'error', 'This license code has reached its maximum redemptions.');
     END IF;
 
-    -- Update user profile tier
-    UPDATE public.profiles
-    SET tier = v_code.tier, updated_at = now()
-    WHERE id = p_user_id OR email = p_user_id;
+    v_actor := COALESCE(NULLIF(lower(trim(p_email)), ''), NULLIF(lower(trim(p_user_id)), ''));
+    IF v_actor IS NOT NULL AND EXISTS (
+        SELECT 1 FROM jsonb_array_elements_text(COALESCE(v_code.used_by_emails, '[]'::jsonb)) AS elem
+        WHERE lower(elem) = v_actor
+    ) THEN
+        RETURN jsonb_build_object('success', false, 'error', 'You have already redeemed this license key on your account.');
+    END IF;
 
-    -- Increment usage
+    v_duration_days := COALESCE(v_code.duration_days, 0);
+    IF v_duration_days > 0 THEN
+        v_tier_expires_at := now() + make_interval(days => v_duration_days);
+    ELSE
+        v_tier_expires_at := NULL;
+    END IF;
+
+    v_target_tier := CASE WHEN v_code.tier = 'enterprise' THEN 'pro' ELSE COALESCE(v_code.tier, 'pro') END;
+
+    UPDATE public.profiles
+    SET tier = v_target_tier,
+        tier_expires_at = v_tier_expires_at,
+        updated_at = now()
+    WHERE id = p_user_id OR (p_email IS NOT NULL AND lower(email) = lower(trim(p_email)));
+
     UPDATE public.license_codes
     SET used_count = used_count + 1,
-        used_by_emails = v_code.used_by_emails || to_jsonb(p_user_id)
+        used_by_emails = COALESCE(v_code.used_by_emails, '[]'::jsonb) || CASE WHEN v_actor IS NOT NULL THEN to_jsonb(v_actor) ELSE '[]'::jsonb END
     WHERE id = v_code.id;
 
     RETURN jsonb_build_object(
         'success', true,
-        'tier', v_code.tier,
+        'tier', v_target_tier,
+        'durationDays', v_duration_days,
+        'tierExpiresAt', v_tier_expires_at,
         'isTeam', (v_code.max_uses > 1),
         'remaining', GREATEST(0, v_code.max_uses - (v_code.used_count + 1))
     );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Narrow SECURITY DEFINER RPC for scan-count & one-time burn persistence on /api/resolve
+CREATE OR REPLACE FUNCTION public.increment_scan(
+    p_code_id TEXT,
+    p_new_scans INTEGER,
+    p_is_burned BOOLEAN,
+    p_burned_at TIMESTAMP WITH TIME ZONE DEFAULT NULL
+)
+RETURNS VOID AS $$
+BEGIN
+    UPDATE public.qr_codes
+    SET dynamic_config = jsonb_set(
+            jsonb_set(
+                jsonb_set(
+                    COALESCE(dynamic_config, '{}'::jsonb),
+                    '{currentScans}',
+                    to_jsonb(p_new_scans),
+                    true
+                ),
+                '{isBurned}',
+                to_jsonb(p_is_burned),
+                true
+            ),
+            '{burnedAt}',
+            CASE WHEN p_burned_at IS NOT NULL THEN to_jsonb(p_burned_at) ELSE COALESCE(dynamic_config->'burnedAt', 'null'::jsonb) END,
+            true
+        ),
+        updated_at = now()
+    WHERE id = p_code_id AND is_dynamic = TRUE;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
@@ -327,18 +404,25 @@ ALTER TABLE public.platform_config ENABLE ROW LEVEL SECURITY;
 
 -- 10.1 Profiles Table Policies
 DROP POLICY IF EXISTS "Public profiles are readable" ON public.profiles;
-CREATE POLICY "Public profiles are readable" ON public.profiles FOR SELECT USING (TRUE);
+CREATE POLICY "Public profiles are readable" ON public.profiles FOR SELECT USING (
+    auth.uid()::text = id OR public.is_admin()
+);
 
 DROP POLICY IF EXISTS "Users can insert own profile" ON public.profiles;
 CREATE POLICY "Users can insert own profile" ON public.profiles FOR INSERT WITH CHECK (
-    auth.uid()::text = id OR public.is_admin()
+    (auth.uid()::text = id AND role = 'user' AND tier = 'free') OR public.is_admin()
 );
 
 DROP POLICY IF EXISTS "Users can update own profile or admin" ON public.profiles;
 CREATE POLICY "Users can update own profile or admin" ON public.profiles FOR UPDATE USING (
     auth.uid()::text = id OR public.is_admin()
 ) WITH CHECK (
-    auth.uid()::text = id OR public.is_admin()
+    public.is_admin() OR (
+        auth.uid()::text = id
+        AND role = (SELECT p.role FROM public.profiles p WHERE p.id = auth.uid()::text)
+        AND tier = (SELECT p.tier FROM public.profiles p WHERE p.id = auth.uid()::text)
+        AND tier_expires_at IS NOT DISTINCT FROM (SELECT p.tier_expires_at FROM public.profiles p WHERE p.id = auth.uid()::text)
+    )
 );
 
 DROP POLICY IF EXISTS "Admins can delete profiles" ON public.profiles;
@@ -443,6 +527,17 @@ CREATE POLICY "Admins can update license codes" ON public.license_codes FOR UPDA
 DROP POLICY IF EXISTS "Admins can delete license codes" ON public.license_codes;
 CREATE POLICY "Admins can delete license codes" ON public.license_codes FOR DELETE USING (public.is_admin());
 
+-- 10.8B Scan Events Policies
+ALTER TABLE public.scan_events ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public can insert scan events" ON public.scan_events;
+CREATE POLICY "Public can insert scan events" ON public.scan_events FOR INSERT WITH CHECK (TRUE);
+
+DROP POLICY IF EXISTS "Users can read own scan events or admin" ON public.scan_events;
+CREATE POLICY "Users can read own scan events or admin" ON public.scan_events FOR SELECT USING (
+    auth.uid()::text = user_id OR public.is_admin()
+);
+
 -- 10.9 Storage Objects Policies for 'logos' bucket
 DO $$
 BEGIN
@@ -454,8 +549,7 @@ BEGIN
         CREATE POLICY "Authenticated users or admin can upload to logos bucket" ON storage.objects FOR INSERT WITH CHECK (
             bucket_id = 'logos' AND (
                 auth.uid()::text = (storage.foldername(name))[1] OR
-                public.is_admin() OR
-                auth.role() = 'anon'
+                public.is_admin()
             )
         );
 

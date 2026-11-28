@@ -9,6 +9,7 @@ import type {
   WhatsappData,
   CryptoData,
   ExpiryMode,
+  SmartRouteConfig,
 } from '../../types';
 import { ExpirationPolicy } from './ExpirationPolicy';
 import { TypeSelector } from './TypeSelector';
@@ -41,6 +42,12 @@ interface QRGeneratorProps {
   setExpiryMode: (mode: ExpiryMode) => void;
   timeLimitPreset: string;
   setTimeLimitPreset: (val: string) => void;
+  pinProtected?: boolean;
+  setPinProtected?: (val: boolean) => void;
+  pinCode?: string;
+  setPinCode?: (val: string) => void;
+  smartRouting?: SmartRouteConfig;
+  setSmartRouting?: (val: SmartRouteConfig) => void;
   onOpenPricing?: () => void;
   onOpenAuth?: () => void;
 }
@@ -70,6 +77,12 @@ export const QRGenerator: React.FC<QRGeneratorProps> = ({
   setExpiryMode,
   timeLimitPreset,
   setTimeLimitPreset,
+  pinProtected,
+  setPinProtected,
+  pinCode,
+  setPinCode,
+  smartRouting,
+  setSmartRouting,
   onOpenPricing,
   onOpenAuth,
 }) => {
@@ -137,6 +150,13 @@ export const QRGenerator: React.FC<QRGeneratorProps> = ({
             setExpiryMode={setExpiryMode}
             timeLimitPreset={timeLimitPreset}
             setTimeLimitPreset={setTimeLimitPreset}
+            pinProtected={pinProtected}
+            setPinProtected={setPinProtected}
+            pinCode={pinCode}
+            setPinCode={setPinCode}
+            smartRouting={smartRouting}
+            setSmartRouting={setSmartRouting}
+            onOpenPricing={onOpenPricing}
           />
 
           <TypeSelector

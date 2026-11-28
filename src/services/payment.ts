@@ -1,6 +1,5 @@
 /**
- * Strix QR — Pricing, Plans & Payment Service
- * Supports Stripe, Lemon Squeezy (Merchant of Record), and plan entitlements.
+ * Strix QR — Pricing, Plans & Entitlements (Free & Pro)
  */
 
 import { PricingPlan, User, UserTier } from '../types';
@@ -15,21 +14,21 @@ export const PRICING_PLANS: Record<UserTier, PricingPlan> = {
     annualBilledTotal: 0,
     popularBadge: undefined,
     ctaLabel: 'Get Started Free',
+    isActive: true,
     features: [
       'Unlimited static QR codes (URL, Wi-Fi, vCard, WhatsApp, etc.)',
-      'High-resolution PNG & SVG vector downloads',
-      '1 active Dynamic QR code (up to 250 lifetime scans)',
-      'Basic styling (dots, corners, gradients, preset badges)',
+      'High-resolution PNG, Vector SVG & 300+ DPI PDF downloads',
+      '3 active Dynamic QR codes (one-time or time-limited)',
+      'Custom styling (dots, corners, gradients, preset badges)',
       'Real-time ISO scannability verification guard',
-      'Standard web browser redirection',
-      'Ad-Supported Studio Experience (Standard Banners)',
+      'Ad-Supported Studio Experience',
     ],
     limits: {
-      dynamicQRs: 1,
-      monthlyScans: 250,
+      dynamicQRs: 3,
+      monthlyScans: 'unlimited',
       bulkGeneration: false,
       customLogos: 0,
-      vectorPdf: false,
+      vectorPdf: true,
       smartRouting: false,
       analytics: 'basic',
       adFree: false,
@@ -45,20 +44,21 @@ export const PRICING_PLANS: Record<UserTier, PricingPlan> = {
     highlighted: true,
     popularBadge: 'Most Popular',
     ctaLabel: 'Upgrade to Pro',
+    isActive: true,
     features: [
-      'Unlimited Dynamic QR codes (update destination anytime)',
-      'Unlimited Scans with zero rate throttles',
+      'Unlimited Dynamic QR codes (edit destination, revoke, PIN)',
       'Smart Conditional Routing (iOS / Android / time-scheduled)',
+      '90-Day Scan Analytics (charts, country & device breakdown)',
+      'Bulk QR Studio: batch CSV generation with ZIP download',
       'Security: PIN code protection & one-time burnable modes',
-      'Advanced Print Exports: CMYK EPS & 300+ DPI Vector PDF',
       'Personal Brand Logo Library (upload unlimited logos)',
-      'Detailed Geolocation & Device scan analytics',
+      'Instant downloads with zero countdowns',
       'Completely Ad-Free studio experience',
     ],
     limits: {
       dynamicQRs: 'unlimited',
       monthlyScans: 'unlimited',
-      bulkGeneration: false,
+      bulkGeneration: true,
       customLogos: 'unlimited',
       vectorPdf: true,
       smartRouting: true,
@@ -69,20 +69,14 @@ export const PRICING_PLANS: Record<UserTier, PricingPlan> = {
   enterprise: {
     id: 'enterprise',
     name: 'Agency & Scale',
-    tagline: 'For marketing agencies, high-volume campaigns, and teams',
+    tagline: 'Legacy internal tier (mapped to Pro capabilities)',
     priceMonthly: 29,
     priceAnnual: 22,
-    annualBilledTotal: 249, // Save 28%
-    popularBadge: 'High Volume',
-    ctaLabel: 'Get Enterprise',
+    annualBilledTotal: 249,
+    ctaLabel: 'Upgrade to Pro',
+    isActive: false,
     features: [
       'Everything in Pro tier',
-      'Bulk QR Generator: 10,000+ codes via CSV/Excel with ZIP download',
-      'Custom Short Domain branding (e.g. qr.yourdomain.com)',
-      'Team multi-seat collaboration & workspace sharing',
-      'Developer REST API access for automated programmatic generation',
-      'Custom webhook triggers on scan events',
-      'Dedicated priority SLA support & onboarding',
     ],
     limits: {
       dynamicQRs: 'unlimited',
@@ -90,8 +84,8 @@ export const PRICING_PLANS: Record<UserTier, PricingPlan> = {
       bulkGeneration: true,
       customLogos: 'unlimited',
       vectorPdf: true,
-      smartRouting: true,
-      analytics: 'enterprise',
+      smartRouting: false,
+      analytics: 'advanced',
       adFree: true,
     },
   },
@@ -109,31 +103,28 @@ export type FeatureKey =
 
 /**
  * Check whether a given user has entitlement to access a specific feature.
- * Admin users and @strixdevs.com users always have master access.
+ * Admin users always have master access.
  */
 export function hasFeatureAccess(user: User | null | undefined, feature: FeatureKey): boolean {
   if (!user) return false;
 
-  // Master / Admin privileges
-  if (user.role === 'admin' || user.email.toLowerCase().endsWith('@strixdevs.com')) {
+  if (user.role === 'admin') {
     return true;
   }
 
   const tier = user.tier || 'free';
 
   switch (feature) {
+    case 'vector_pdf':
+      return true;
+
     case 'dynamic_qr_unlimited':
     case 'smart_routing':
     case 'pin_protection':
-    case 'vector_pdf':
     case 'logo_library':
-    case 'ad_free':
-      return tier === 'pro' || tier === 'enterprise';
-
     case 'bulk_generation':
-      return tier === 'enterprise';
-
     case 'analytics':
+    case 'ad_free':
       return tier === 'pro' || tier === 'enterprise';
 
     default:
@@ -156,15 +147,5 @@ export function getActivePricingPlans(): PricingPlan[] {
       }
     } catch {}
   }
-  return Object.values(PRICING_PLANS);
-}
-
-/**
- * Check whether payment gateways are configured in environment variables
- */
-export function isPaymentConfigured(): { stripe: boolean; lemonSqueezy: boolean } {
-  return {
-    stripe: Boolean(process.env.STRIPE_SECRET_KEY && process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY),
-    lemonSqueezy: Boolean(process.env.LEMON_SQUEEZY_API_KEY && process.env.LEMON_SQUEEZY_STORE_ID),
-  };
+  return Object.values(PRICING_PLANS).filter((p) => p.isActive !== false);
 }

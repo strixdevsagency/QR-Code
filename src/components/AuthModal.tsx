@@ -47,22 +47,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMo
         setErrorMsg('Please enter your license key.');
         return;
       }
-      const res = activateLicenseKey(licenseKey.trim());
-      if (res.success) {
-        playVictoryFanfare();
-        const durationText = res.durationDays && res.durationDays > 0
-          ? `${res.durationDays} Days Session Active (${res.tier?.toUpperCase()} Tier)`
-          : 'Permanent Lifetime Access Active';
-        setKeySuccessMsg(durationText);
-        setKeySuccess(true);
-        setTimeout(() => {
-          onClose();
-          setKeySuccess(false);
-          setKeySuccessMsg(null);
-          setLicenseKey('');
-        }, 1500);
-      } else {
-        setErrorMsg(res.error || 'Invalid license key.');
+      setLoading(true);
+      try {
+        const res = await activateLicenseKey(licenseKey.trim());
+        if (res.success) {
+          playVictoryFanfare();
+          const durationText = res.durationDays && res.durationDays > 0
+            ? `${res.durationDays} Days Session Active (${res.tier?.toUpperCase()} Tier)`
+            : 'Permanent Lifetime Access Active';
+          setKeySuccessMsg(durationText);
+          setKeySuccess(true);
+          setTimeout(() => {
+            onClose();
+            setKeySuccess(false);
+            setKeySuccessMsg(null);
+            setLicenseKey('');
+          }, 1500);
+        } else {
+          setErrorMsg(res.error || 'Invalid license key.');
+        }
+      } finally {
+        setLoading(false);
       }
       return;
     }
@@ -284,7 +289,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMo
                 <input
                   type="text"
                   required
-                  placeholder="STRIX-PRO-VIP"
+                  placeholder="STRIX-PRO-XXXX"
                   value={licenseKey}
                   onChange={(e) => setLicenseKey(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950/70 border border-white/[0.08] text-white text-xs font-mono tracking-wider focus:outline-none focus:border-[#38bdf8] focus:ring-1 focus:ring-[#38bdf8]/30 transition uppercase"
@@ -351,7 +356,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultMo
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-semibold text-zinc-300">
-                      Password <span className="text-zinc-500 text-[10px]">(Optional for local mode)</span>
+                      Password <span className="text-zinc-500 text-[10px]">(Min. 6 characters)</span>
                     </label>
                     {mode === 'login' && (
                       <button

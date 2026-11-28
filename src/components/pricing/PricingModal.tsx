@@ -156,7 +156,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose }) =
     }
   };
 
-  const handleRedeemKey = (e: React.FormEvent) => {
+  const handleRedeemKey = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!licenseKeyInput.trim()) {
       setKeyErrorMsg('Please enter your license key or team code.');
@@ -164,26 +164,31 @@ export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose }) =
     }
 
     setKeyErrorMsg(null);
-    const result = activateLicenseKey(licenseKeyInput.trim());
+    setIsSubmitting(true);
+    try {
+      const result = await activateLicenseKey(licenseKeyInput.trim());
 
-    if (result.success) {
-      playVictoryFanfare();
-      setKeySuccess(true);
-      setRedeemedInfo({
-        isTeam: result.isTeamCode,
-        remaining: result.remainingUses,
-        tier: result.tier,
-        durationDays: result.durationDays,
-      });
-      setTimeout(() => {
-        onClose();
-        setView('plans');
-        setKeySuccess(false);
-        setLicenseKeyInput('');
-        setRedeemedInfo(null);
-      }, 2000);
-    } else {
-      setKeyErrorMsg(result.error || 'Invalid license key.');
+      if (result.success) {
+        playVictoryFanfare();
+        setKeySuccess(true);
+        setRedeemedInfo({
+          isTeam: result.isTeamCode,
+          remaining: result.remainingUses,
+          tier: result.tier,
+          durationDays: result.durationDays,
+        });
+        setTimeout(() => {
+          onClose();
+          setView('plans');
+          setKeySuccess(false);
+          setLicenseKeyInput('');
+          setRedeemedInfo(null);
+        }, 2000);
+      } else {
+        setKeyErrorMsg(result.error || 'Invalid license key.');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -247,14 +252,16 @@ export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose }) =
                 >
                   Annual Billing
                   <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-black/20 text-black font-bold uppercase">
-                    Save 25%
+                    Save 27%
                   </span>
                 </button>
               </div>
             </div>
 
             {/* Pricing Cards Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-stretch">
+            <div className={`grid grid-cols-1 gap-4 sm:gap-6 items-stretch ${
+              packages.length <= 2 ? 'md:grid-cols-2 max-w-3xl mx-auto' : 'md:grid-cols-3'
+            }`}>
               {packages.map((p) => {
                 const isHighlighted = p.highlighted;
                 const isCurrent = currentTier === p.id;
@@ -657,13 +664,13 @@ export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose }) =
                   <input
                     type="text"
                     required
-                    placeholder="e.g. STRIX-PRO-VIP or STRIX-PRO-XXXX"
+                    placeholder="e.g. STRIX-PRO-XXXX"
                     value={licenseKeyInput}
                     onChange={(e) => setLicenseKeyInput(e.target.value)}
                     className="w-full px-4 py-3 rounded-xl bg-zinc-950 border border-white/[0.1] text-white text-sm font-mono tracking-wider focus:outline-none focus:border-[#38bdf8] focus:ring-1 focus:ring-[#38bdf8]/30 transition uppercase placeholder:normal-case placeholder:font-sans placeholder:text-zinc-600"
                   />
                   <span className="text-[11px] text-zinc-500 block mt-1.5">
-                    Tip: For testing right now, you can enter <code>STRIX-PRO-VIP</code>
+                    Enter your 12-character license voucher or team activation pass.
                   </span>
                 </div>
 

@@ -128,3 +128,16 @@
 .animate-pop-in {
   animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* Pro & Enterprise 100% Ad-Free Enforcement */
+body.strix-pro-tier .google-auto-placed,
+body.strix-pro-tier ins.adsbygoogle,
+body.strix-pro-tier #aswift_0_anchor__container,
+body.strix-pro-tier iframe[id*="google_ads"],
+body.strix-pro-tier div[id*="google_ads"] {
+  display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+  width: 0 !important;
+  pointer-events: none !important;
+}

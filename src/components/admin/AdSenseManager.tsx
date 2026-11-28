@@ -198,10 +198,13 @@ export const AdSenseManager: React.FC = () => {
             label="AdSense Publisher Client ID"
             placeholder="ca-pub-XXXXXXXXXXXXXXXX"
             value={analyticsConfig.adSensePublisherId}
-            onChange={(e) =>
-              setAnalyticsConfig({ ...analyticsConfig, adSensePublisherId: e.target.value })
-            }
-            hint="Found in your Google AdSense account under Account > Settings > Account Information."
+            onChange={(e) => {
+              const raw = e.target.value.trim();
+              const match = raw.match(/ca-pub-\d+/) || raw.match(/pub-\d+/);
+              const cleanId = match ? (match[0].startsWith('ca-') ? match[0] : `ca-${match[0]}`) : raw;
+              setAnalyticsConfig({ ...analyticsConfig, adSensePublisherId: cleanId });
+            }}
+            hint="Enter your Publisher ID (e.g. ca-pub-9387112526186086) or paste the full AdSense code snippet. Clean ID is auto-extracted."
           />
         </div>
       </div>

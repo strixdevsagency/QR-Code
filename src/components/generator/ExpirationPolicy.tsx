@@ -1,13 +1,22 @@
 import React from 'react';
-import { ShieldCheck, Zap, Clock, Check } from 'lucide-react';
+import { ShieldCheck, Zap, Clock, Check, Lock } from 'lucide-react';
 import { playTactileClick } from '../../utils/audioFeedback';
-import type { ExpiryMode } from '../../types';
+import type { ExpiryMode, SmartRouteConfig } from '../../types';
+import { SmartRoutingFields } from './SmartRoutingFields';
+import { useAuth } from '../../context/AuthContext';
 
 interface ExpirationPolicyProps {
   expiryMode: ExpiryMode;
   setExpiryMode: (mode: ExpiryMode) => void;
   timeLimitPreset: string;
   setTimeLimitPreset: (val: string) => void;
+  pinProtected?: boolean;
+  setPinProtected?: (val: boolean) => void;
+  pinCode?: string;
+  setPinCode?: (val: string) => void;
+  smartRouting?: SmartRouteConfig;
+  setSmartRouting?: (val: SmartRouteConfig) => void;
+  onOpenPricing?: () => void;
 }
 
 export const ExpirationPolicy: React.FC<ExpirationPolicyProps> = ({
@@ -15,7 +24,16 @@ export const ExpirationPolicy: React.FC<ExpirationPolicyProps> = ({
   setExpiryMode,
   timeLimitPreset,
   setTimeLimitPreset,
+  pinProtected = false,
+  setPinProtected,
+  pinCode = '',
+  setPinCode,
+  smartRouting,
+  setSmartRouting,
+  onOpenPricing,
 }) => {
+  const { user, isAdmin } = useAuth();
+  const isPro = isAdmin || user?.tier === 'pro' || user?.tier === 'enterprise';
   const presets = [
     { id: '10m', label: '10 Mins' },
     { id: '1h', label: '1 Hour' },
@@ -128,6 +146,61 @@ export const ExpirationPolicy: React.FC<ExpirationPolicyProps> = ({
             </button>
           ))}
         </div>
+      )}
+
+      {/* Dynamic Security Option: PIN Code Protection */}
+      {expiryMode !== 'lifetime' && setPinProtected && (
+        <div className="pt-3 border-t border-white/[0.08] space-y-2.5">
+          <div className="flex items-center justify-between">
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={pinProtected}
+                onChange={(e) => {
+                  playTactileClick();
+                  setPinProtected(e.target.checked);
+                  if (e.target.checked && !pinCode && setPinCode) {
+                    setPinCode('1234');
+                  }
+                }}
+                className="w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-[#38bdf8] focus:ring-1 focus:ring-[#38bdf8] focus:ring-offset-0 cursor-pointer"
+              />
+              <span className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-[#38bdf8]" />
+                Require PIN Code Protection
+              </span>
+            </label>
+            <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-[#38bdf8]/10 text-[#38bdf8] font-bold">
+              Pro Privacy
+            </span>
+          </div>
+
+          {pinProtected && (
+            <div className="flex items-center gap-2.5 pl-6 animate-fadeIn">
+              <input
+                type="text"
+                maxLength={6}
+                value={pinCode}
+                onChange={(e) => setPinCode && setPinCode(e.target.value.replace(/[^0-9a-zA-Z]/g, ''))}
+                placeholder="4-digit PIN (e.g. 1234)"
+                className="w-44 px-3 py-1.5 rounded-lg bg-zinc-900 border border-white/[0.1] text-white text-xs font-mono tracking-widest focus:outline-none focus:border-[#38bdf8] text-center"
+              />
+              <span className="text-[11px] text-zinc-400">
+                Visitors must input this PIN to resolve destination.
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Dynamic Smart Routing (iOS / Android / Time) */}
+      {expiryMode !== 'lifetime' && smartRouting && setSmartRouting && (
+        <SmartRoutingFields
+          smartRouting={smartRouting}
+          setSmartRouting={setSmartRouting}
+          isPro={isPro}
+          onOpenPricing={onOpenPricing}
+        />
       )}
     </div>
   );

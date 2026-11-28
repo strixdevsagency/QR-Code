@@ -59,6 +59,16 @@ export const Footer: React.FC = () => {
                   AI Context (llms.txt)
                 </a>
               </li>
+              <li>
+                <a href="/privacy" className="hover:text-[#38bdf8] transition-colors">
+                  Privacy Policy
+                </a>
+              </li>
+              <li>
+                <a href="/terms" className="hover:text-[#38bdf8] transition-colors">
+                  Terms of Service
+                </a>
+              </li>
             </ul>
           </div>
 

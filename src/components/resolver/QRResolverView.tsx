@@ -51,23 +51,29 @@ export const QRResolverView: React.FC<QRResolverViewProps> = ({ codeId, onClose 
       } else if (res.status === 403) {
         setResolution({ status: 'pin_required' });
         return false;
+      } else if (res.status === 400 || res.status === 404) {
+        const data = await res.json().catch(() => ({}));
+        setResolution({ status: data.status || 'not_found' });
+        return false;
+      } else if (res.status === 429) {
+        return false;
       }
     } catch {
-      // Offline fallback
+      // Offline fallback: query local device database if server unreachable
+      const localResult = db.recordScan(codeId, pin ? { pin } : undefined);
+      setResolution(localResult);
+      if (localResult.status === 'success' && localResult.destination && localResult.destination.startsWith('http')) {
+        const safety = inspectUrlSafety(localResult.destination);
+        setSafetyCheck(safety);
+        if (safety.level !== 'safe') {
+          setIsPaused(true);
+        }
+      }
+      analytics.trackEvent('qr_scan_resolved', { code_id: codeId, status: localResult.status });
+      return localResult.status === 'success';
     }
 
-    // Fallback to local db if network unavailable
-    const localResult = db.recordScan(codeId, pin ? { pin } : undefined);
-    setResolution(localResult);
-    if (localResult.status === 'success' && localResult.destination && localResult.destination.startsWith('http')) {
-      const safety = inspectUrlSafety(localResult.destination);
-      setSafetyCheck(safety);
-      if (safety.level !== 'safe') {
-        setIsPaused(true);
-      }
-    }
-    analytics.trackEvent('qr_scan_resolved', { code_id: codeId, status: localResult.status });
-    return localResult.status === 'success';
+    return false;
   };
 
   useEffect(() => {

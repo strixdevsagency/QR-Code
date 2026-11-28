@@ -7,21 +7,13 @@ import type {
   AnalyticsConfig,
   PricingPlan,
   LicenseCode,
+  LicenseDuration,
   PackageOrder,
   PackageOrderStatus,
   UserTier,
   ActiveLicenseSession,
 } from '../types';
-import {
-  DEFAULT_USERS,
-  DEFAULT_ANALYTICS,
-  DEFAULT_ADS,
-  DEFAULT_QRS,
-  DEFAULT_LEADS,
-  DEFAULT_PACKAGES,
-  DEFAULT_LICENSE_CODES,
-  DEFAULT_PACKAGE_ORDERS,
-} from './seedData';
+import { PRICING_PLANS } from './payment';
 import {
   supabase,
   isSupabaseConfigured,
@@ -29,6 +21,22 @@ import {
   deleteImageFromSupabase,
 } from './supabase';
 import { getDynamicQRUrl } from '../utils/url';
+
+const DEFAULT_PACKAGES: PricingPlan[] = Object.values(PRICING_PLANS).filter((p) => p.isActive !== false);
+const DEFAULT_ANALYTICS: AnalyticsConfig = {
+  googleAnalyticsId: '',
+  googleAnalyticsEnabled: false,
+  googleTagManagerId: '',
+  googleTagManagerEnabled: false,
+  adSensePublisherId: 'ca-pub-9387112526186086',
+  adSenseEnabled: true,
+};
+const DEFAULT_ADS: AdSlotConfig[] = [
+  { id: 'leaderboard', name: 'Top Header Leaderboard', description: 'Above the fold (728x90 / 320x50)', dimensions: '728x90', enabled: true, adClient: '', adSlot: '', customHtml: '' },
+  { id: 'sidebar', name: 'Preview Canvas Sticky Sidebar', description: 'Next to the live QR canvas (300x250)', dimensions: '300x250', enabled: true, adClient: '', adSlot: '', customHtml: '' },
+  { id: 'infeed', name: 'Mid-Page In-Feed Banner', description: 'Between generator and comparison section', dimensions: 'Responsive', enabled: true, adClient: '', adSlot: '', customHtml: '' },
+  { id: 'modal', name: 'Download Countdown Interstitial', description: 'Shown during 3s free download countdown', dimensions: '300x250', enabled: true, adClient: '', adSlot: '', customHtml: '' },
+];
 
 const USERS_KEY = 'strix_users_v3';
 const QR_KEY = 'strix_qrcodes_v3';
@@ -39,6 +47,7 @@ const ANALYTICS_KEY = 'strix_analytics_v3';
 const CURRENT_USER_KEY = 'strix_current_user_v3';
 const PACKAGES_KEY = 'strix_packages_v3';
 const CODES_KEY = 'strix_codes_v3';
+const DELETED_CODES_KEY = 'strix_deleted_codes_v3';
 const ORDERS_KEY = 'strix_orders_v3';
 const LICENSE_SESSION_KEY = 'strix_license_session_v3';
 
@@ -145,12 +154,7 @@ class DatabaseService {
   }
 
   getUsers(): User[] {
-    const users = this.getItem<User[]>(USERS_KEY, DEFAULT_USERS);
-    if (!users || users.length === 0) {
-      this.setItem(USERS_KEY, DEFAULT_USERS);
-      return DEFAULT_USERS;
-    }
-    return users;
+    return this.getItem<User[]>(USERS_KEY, []);
   }
 
   async syncUsersFromSupabase(): Promise<User[]> {
@@ -314,13 +318,12 @@ class DatabaseService {
       return existing;
     }
 
-    const isAdmin = email.toLowerCase().endsWith('@strixdevs.com');
     const newUser: User = {
       id: `usr_${Date.now()}`,
       name,
       email,
-      role: isAdmin ? 'admin' : 'user',
-      tier: isAdmin ? 'enterprise' : 'free',
+      role: 'user',
+      tier: 'free',
       createdAt: new Date().toISOString(),
     };
 
@@ -413,7 +416,7 @@ class DatabaseService {
 
   // --- QR Codes ---
   getAllQRs(): SavedQRCode[] {
-    return this.getItem<SavedQRCode[]>(QR_KEY, DEFAULT_QRS);
+    return this.getItem<SavedQRCode[]>(QR_KEY, []);
   }
 
   getUserQRs(userId: string): SavedQRCode[] {
@@ -421,6 +424,29 @@ class DatabaseService {
   }
 
   async fetchUserQRs(userId: string): Promise<SavedQRCode[]> {
+    // 1. Prefer server API (/api/qr) as authoritative source for scan counts & cross-device vault
+    if (typeof window !== 'undefined' && userId && userId !== 'guest') {
+      try {
+        const headers: Record<string, string> = {};
+        if (supabase) {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+        }
+        const res = await fetch(`/api/qr?userId=${encodeURIComponent(userId)}`, { headers });
+        if (res.ok) {
+          const json = await res.json();
+          if (Array.isArray(json.qrs) && json.qrs.length > 0) {
+            const allCached = this.getAllQRs().filter((q) => q.userId !== userId);
+            this.setItem(QR_KEY, [...json.qrs, ...allCached]);
+            return json.qrs;
+          }
+        }
+      } catch {
+        // Fallback to direct Supabase / cache
+      }
+    }
+
+    // 2. Direct Supabase query fallback
     if (isSupabaseConfigured() && supabase) {
       try {
         const { data, error } = await supabase
@@ -519,16 +545,22 @@ class DatabaseService {
     // 1. Sync to Next.js API / Registry
     if (typeof window !== 'undefined') {
       promises.push(
-        fetch('/api/qr', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(newQR),
-        }).then(async (res) => {
+        (async () => {
+          const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+          if (supabase) {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+          }
+          const res = await fetch('/api/qr', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(newQR),
+          });
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.error || `Failed to register QR: HTTP ${res.status}`);
           }
-        })
+        })()
       );
     }
 
@@ -639,7 +671,15 @@ class DatabaseService {
     // PIN Protection Check
     if (cfg.pinProtected && cfg.pinCode) {
       if (!options?.pin || options.pin !== cfg.pinCode) {
-        return { status: 'pin_required', qr };
+        const sanitizedQr: SavedQRCode = {
+          ...qr,
+          dynamicConfig: {
+            ...cfg,
+            pinCode: undefined,
+            destinationPayload: '',
+          },
+        };
+        return { status: 'pin_required', qr: sanitizedQr };
       }
     }
 
@@ -836,7 +876,7 @@ class DatabaseService {
 
   // --- Leads ---
   getLeads(): SponsorshipLead[] {
-    return this.getItem<SponsorshipLead[]>(LEADS_KEY, DEFAULT_LEADS);
+    return this.getItem<SponsorshipLead[]>(LEADS_KEY, []);
   }
 
   saveLead(lead: Omit<SponsorshipLead, 'id' | 'createdAt' | 'status'>): SponsorshipLead {
@@ -844,6 +884,26 @@ class DatabaseService {
     const newLead: SponsorshipLead = { ...lead, id: `lead_${Date.now()}`, status: 'new', createdAt: new Date().toISOString() };
     leads.unshift(newLead);
     this.setItem(LEADS_KEY, leads);
+
+    if (isSupabaseConfigured() && supabase) {
+      void Promise.resolve(
+        supabase.from('package_orders').upsert({
+          id: newLead.id,
+          customer_name: newLead.name,
+          customer_email: newLead.email,
+          plan_id: newLead.tier?.toLowerCase() || 'inquiry',
+          plan_name: newLead.company || 'Direct Inquiry',
+          billing_interval: 'annual',
+          team_seats: 1,
+          price_formatted: '$0',
+          status: 'pending',
+          notes: newLead.message,
+          created_at: newLead.createdAt,
+          updated_at: newLead.createdAt,
+        })
+      ).catch(() => {});
+    }
+
     return newLead;
   }
 
@@ -904,8 +964,23 @@ class DatabaseService {
   }
 
   // --- License Codes & Team Redemption ---
+  getDeletedCodes(): string[] {
+    return this.getItem<string[]>(DELETED_CODES_KEY, []);
+  }
+
+  markCodeAsDeleted(id: string, code?: string): void {
+    const list = this.getDeletedCodes();
+    const toAdd = [id];
+    if (code) toAdd.push(code.toUpperCase());
+    const updated = Array.from(new Set([...list, ...toAdd]));
+    this.setItem(DELETED_CODES_KEY, updated);
+  }
+
   getLicenseCodes(): LicenseCode[] {
-    return this.getItem<LicenseCode[]>(CODES_KEY, DEFAULT_LICENSE_CODES);
+    const raw = this.getItem<LicenseCode[]>(CODES_KEY, []);
+    const deleted = new Set(this.getDeletedCodes());
+    if (deleted.size === 0) return raw;
+    return raw.filter((c) => !deleted.has(c.id) && !deleted.has(c.code.toUpperCase()));
   }
 
   async syncLicenseCodesFromSupabase(): Promise<LicenseCode[]> {
@@ -916,28 +991,32 @@ class DatabaseService {
           .select('*')
           .order('created_at', { ascending: false });
 
-        if (!error && data && data.length > 0) {
-          const syncedCodes: LicenseCode[] = data.map((item: any) => {
-            let durationDays: number | undefined;
-            const match = item.notes?.match(/\[duration:(\d+)d\]/);
-            if (match) durationDays = parseInt(match[1], 10);
-            return {
-              id: item.id,
-              code: item.code,
-              tier: (item.tier as UserTier) || 'pro',
-              durationDays,
-              duration: durationDays === 7 ? '7_days' : durationDays === 365 ? '1_year' : durationDays === 0 ? 'lifetime' : '1_month',
-              maxUses: item.max_uses,
-              usedCount: item.used_count || 0,
-              usedByEmails: item.used_by_emails || [],
-              customerEmail: item.customer_email || undefined,
-              customerName: item.customer_name || undefined,
-              notes: item.notes || undefined,
-              isActive: item.is_active !== false,
-              expiresAt: item.expires_at || undefined,
-              createdAt: item.created_at || new Date().toISOString(),
-            };
-          });
+        if (!error && data) {
+          const deleted = new Set(this.getDeletedCodes());
+          const syncedCodes: LicenseCode[] = data
+            .map((item: any) => {
+              let durationDays: number | undefined;
+              const match = item.notes?.match(/\[duration:(\d+)d\]/);
+              if (match) durationDays = parseInt(match[1], 10);
+              return {
+                id: item.id,
+                code: item.code,
+                tier: (item.tier as UserTier) || 'pro',
+                durationDays,
+                duration: (durationDays === 7 ? '7_days' : durationDays === 365 ? '1_year' : durationDays === 0 ? 'lifetime' : '1_month') as LicenseDuration,
+                maxUses: item.max_uses,
+                usedCount: item.used_count || 0,
+                usedByEmails: item.used_by_emails || [],
+                customerEmail: item.customer_email || undefined,
+                customerName: item.customer_name || undefined,
+                notes: item.notes || undefined,
+                isActive: item.is_active !== false,
+                expiresAt: item.expires_at || undefined,
+                createdAt: item.created_at || new Date().toISOString(),
+              };
+            })
+            .filter((c) => !deleted.has(c.id) && !deleted.has(c.code.toUpperCase()));
+
           this.setItem(CODES_KEY, syncedCodes);
           return syncedCodes;
         }
@@ -979,6 +1058,13 @@ class DatabaseService {
       usedByEmails: [],
       createdAt: new Date().toISOString(),
     };
+
+    // If it was previously marked deleted, unmark it
+    const deleted = this.getDeletedCodes();
+    if (deleted.includes(newCode.id) || deleted.includes(newCode.code)) {
+      this.setItem(DELETED_CODES_KEY, deleted.filter((d) => d !== newCode.id && d !== newCode.code));
+    }
+
     codes.unshift(newCode);
     this.setItem(CODES_KEY, codes);
 
@@ -1027,17 +1113,24 @@ class DatabaseService {
 
     if (isSupabaseConfigured() && supabase && found) {
       syncToSupabase(
-        supabase
-          .from('license_codes')
-          .update({
+        (async () => {
+          if (id) await supabase.from('license_codes').update({
             is_active: found.isActive,
             max_uses: found.maxUses,
             notes: found.notes,
             tier: found.tier,
             used_count: found.usedCount,
             used_by_emails: found.usedByEmails,
-          })
-          .or(`id.eq.${id},code.ilike.${found.code}`)
+          }).eq('id', id);
+          if (found.code) await supabase.from('license_codes').update({
+            is_active: found.isActive,
+            max_uses: found.maxUses,
+            notes: found.notes,
+            tier: found.tier,
+            used_count: found.usedCount,
+            used_by_emails: found.usedByEmails,
+          }).eq('code', found.code);
+        })()
       );
     }
   }
@@ -1045,15 +1138,72 @@ class DatabaseService {
   deleteLicenseCode(id: string): void {
     const codes = this.getLicenseCodes();
     const target = codes.find((c) => c.id === id);
-    this.setItem(CODES_KEY, codes.filter((c) => c.id !== id));
+    this.markCodeAsDeleted(id, target?.code);
+
+    const remaining = codes.filter((c) => c.id !== id && (!target || c.code.toUpperCase() !== target.code.toUpperCase()));
+    this.setItem(CODES_KEY, remaining);
+
+    if (target) {
+      const activeSession = this.getActiveLicenseSession();
+      if (activeSession && activeSession.code.toUpperCase() === target.code.toUpperCase()) {
+        this.clearActiveLicenseSession();
+      }
+      const current = this.getCurrentUser();
+      if (current && current.activeRedeemedCode?.toUpperCase() === target.code.toUpperCase() && current.role !== 'admin') {
+        current.tier = 'free';
+        current.tierExpiresAt = null;
+        current.activeRedeemedCode = null;
+        this.setItem(CURRENT_USER_KEY, current);
+        this.updateUserTier(current.id, 'free', null);
+      }
+    }
+
     if (isSupabaseConfigured() && supabase) {
       syncToSupabase(
-        supabase
-          .from('license_codes')
-          .delete()
-          .or(`id.eq.${id}${target ? `,code.ilike.${target.code}` : ''}`)
+        (async () => {
+          if (id) await supabase.from('license_codes').delete().eq('id', id);
+          if (target?.code) await supabase.from('license_codes').delete().eq('code', target.code);
+        })()
       );
     }
+  }
+
+  async deleteLicenseCodeAsync(id: string): Promise<boolean> {
+    const codes = this.getLicenseCodes();
+    const target = codes.find((c) => c.id === id);
+    this.markCodeAsDeleted(id, target?.code);
+
+    const remaining = codes.filter((c) => c.id !== id && (!target || c.code.toUpperCase() !== target.code.toUpperCase()));
+    this.setItem(CODES_KEY, remaining);
+
+    if (target) {
+      const activeSession = this.getActiveLicenseSession();
+      if (activeSession && activeSession.code.toUpperCase() === target.code.toUpperCase()) {
+        this.clearActiveLicenseSession();
+      }
+      const current = this.getCurrentUser();
+      if (current && current.activeRedeemedCode?.toUpperCase() === target.code.toUpperCase() && current.role !== 'admin') {
+        current.tier = 'free';
+        current.tierExpiresAt = null;
+        current.activeRedeemedCode = null;
+        this.setItem(CURRENT_USER_KEY, current);
+        this.updateUserTier(current.id, 'free', null);
+      }
+    }
+
+    if (isSupabaseConfigured() && supabase) {
+      try {
+        if (id) {
+          await supabase.from('license_codes').delete().eq('id', id);
+        }
+        if (target?.code) {
+          await supabase.from('license_codes').delete().eq('code', target.code);
+        }
+      } catch (err) {
+        console.warn('Failed to delete license code from Supabase:', err);
+      }
+    }
+    return true;
   }
 
   redeemLicenseCode(codeStr: string, userEmail?: string): {
@@ -1072,28 +1222,7 @@ class DatabaseService {
     }
 
     const codes = this.getLicenseCodes();
-    let found = codes.find((c) => c.code.toUpperCase() === cleanCode);
-
-    // Fallback support for master promo keys ONLY if defined in FALLBACK_MASTER_KEYS
-    if (!found) {
-      const FALLBACK_MASTER_KEYS = ['STRIX-PRO', 'STRIX-PRO-VIP', 'STRIX2026', 'PRO-PASS'];
-      if (FALLBACK_MASTER_KEYS.includes(cleanCode)) {
-        found = {
-          id: `lic_master_${Date.now()}`,
-          code: cleanCode,
-          tier: 'pro',
-          duration: '1_month',
-          durationDays: 30,
-          maxUses: 9999,
-          usedCount: 0,
-          usedByEmails: [],
-          customerName: 'Promotional Pass',
-          isActive: true,
-          createdAt: new Date().toISOString(),
-        };
-        codes.push(found);
-      }
-    }
+    const found = codes.find((c) => c.code.toUpperCase() === cleanCode);
 
     if (!found) {
       return { success: false, error: 'Invalid license key. Please check your activation code or contact support.' };
@@ -1198,7 +1327,7 @@ class DatabaseService {
 
   // --- Package Purchase Orders (CRM) ---
   getPackageOrders(): PackageOrder[] {
-    return this.getItem<PackageOrder[]>(ORDERS_KEY, DEFAULT_PACKAGE_ORDERS);
+    return this.getItem<PackageOrder[]>(ORDERS_KEY, []);
   }
 
   savePackageOrder(order: Omit<PackageOrder, 'id' | 'createdAt' | 'status'>): PackageOrder {

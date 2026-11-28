@@ -49,7 +49,7 @@ We are Strix Devs need to show our products so we decide to build our ecosystems
    i. User: user can see recent activities, account, uploaded logos, generated qr code how many people scan and others infos.
    ii. Admin: can see overview, users+ update the subscription , subscriptions, ads and banners , and others.
   6. Main thing we need to add detail finishing for premium vibe to our users.
-
+  7. Payments : WE don't have any service to get payments so take the user data for contact send to strixdevs1.0@gmail.com
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

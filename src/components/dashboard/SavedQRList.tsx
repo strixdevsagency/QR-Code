@@ -23,21 +23,26 @@ import {
 import type { SavedQRCode } from '../../types';
 import { Button } from '../ui/Button';
 import { ConfirmModal } from '../ui/ConfirmModal';
+import { EditDynamicQRModal } from './EditDynamicQRModal';
 import { MiniQRThumbnail } from './MiniQRThumbnail';
 import { playTactileClick, playVictoryFanfare } from '../../utils/audioFeedback';
 
 interface SavedQRListProps {
   qrs: SavedQRCode[];
+  userId?: string;
   onLoadQRToGenerator: (qr: SavedQRCode) => void;
   onDeleteQR: (id: string) => void;
   onOpenTestScan: (id: string) => void;
+  onQRUpdated?: () => void;
 }
 
 export const SavedQRList: React.FC<SavedQRListProps> = ({
   qrs,
+  userId,
   onLoadQRToGenerator,
   onDeleteQR,
   onOpenTestScan,
+  onQRUpdated,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'static' | 'dynamic' | 'wifi' | 'url'>('all');
@@ -46,6 +51,7 @@ export const SavedQRList: React.FC<SavedQRListProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [qrToDelete, setQrToDelete] = useState<{ id: string; title: string } | null>(null);
+  const [qrToEdit, setQrToEdit] = useState<SavedQRCode | null>(null);
 
   // Filter & sort logic
   const filteredQRs = useMemo(() => {
@@ -447,19 +453,32 @@ export const SavedQRList: React.FC<SavedQRListProps> = ({
                   <span>SVG</span>
                 </button>
 
-                {/* Test Scan (if dynamic) */}
+                {/* Test Scan & Manage (if dynamic) */}
                 {qr.isDynamic && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playTactileClick();
-                      onOpenTestScan(qr.id);
-                    }}
-                    className="p-1.5 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white border border-white/[0.08] transition cursor-pointer"
-                    title="Simulate Camera Scan"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5 text-amber-400" />
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTactileClick();
+                        setQrToEdit(qr);
+                      }}
+                      className="px-2.5 py-1.5 rounded-xl bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 text-[#38bdf8] border border-[#38bdf8]/30 text-[11px] font-semibold transition cursor-pointer"
+                      title="Edit Destination, Revoke, or PIN"
+                    >
+                      Manage
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playTactileClick();
+                        onOpenTestScan(qr.id);
+                      }}
+                      className="p-1.5 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white border border-white/[0.08] transition cursor-pointer"
+                      title="Simulate Camera Scan"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 text-amber-400" />
+                    </button>
+                  </>
                 )}
 
                 {/* Edit in Generator */}
@@ -546,6 +565,18 @@ export const SavedQRList: React.FC<SavedQRListProps> = ({
             </table>
           </div>
         </div>
+      )}
+
+      {/* Dynamic QR Management Modal */}
+      {qrToEdit && (
+        <EditDynamicQRModal
+          qr={qrToEdit}
+          userId={userId}
+          onClose={() => setQrToEdit(null)}
+          onSaved={() => {
+            onQRUpdated?.();
+          }}
+        />
       )}
 
       {/* Delete Confirmation Modal */}

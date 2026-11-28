@@ -1,45 +1,10 @@
 import React, { useState } from 'react';
-import { Mail, Send, CheckCircle2, MessageSquare, Briefcase, Zap, HelpCircle, Shield } from 'lucide-react';
+import { Mail, Send, CheckCircle2, MessageSquare, Briefcase, Zap, HelpCircle, Shield, AlertCircle } from 'lucide-react';
 import { db } from '../../services/db';
 import { Button } from '../ui/Button';
 import { Input, Textarea } from '../ui/Input';
 import { playTactileClick } from '../../utils/audioFeedback';
-
-type InquiryCategory = 'general' | 'sponsor' | 'enterprise' | 'support';
-
-interface CategoryOption {
-  id: InquiryCategory;
-  label: string;
-  icon: React.ReactNode;
-  placeholderText: string;
-}
-
-const CATEGORIES: CategoryOption[] = [
-  {
-    id: 'general',
-    label: 'General Inquiry',
-    icon: <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />,
-    placeholderText: 'How can we help you? Ask about features, product roadmap, or partnerships...',
-  },
-  {
-    id: 'sponsor',
-    label: 'Sponsorship & Ads',
-    icon: <Briefcase className="w-3.5 h-3.5" aria-hidden="true" />,
-    placeholderText: 'Tell us about your brand, target geographic region, and preferred sponsorship placement...',
-  },
-  {
-    id: 'enterprise',
-    label: 'Enterprise & API',
-    icon: <Zap className="w-3.5 h-3.5" aria-hidden="true" />,
-    placeholderText: 'Describe your volume requirements, custom API integration, or white-label needs...',
-  },
-  {
-    id: 'support',
-    label: 'Technical Support',
-    icon: <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />,
-    placeholderText: 'Describe any technical questions regarding vector printing, scannability, or payload format...',
-  },
-];
+import { CATEGORIES, type InquiryCategory } from './contactConfig';
 
 export const ContactSection: React.FC = () => {
   const [category, setCategory] = useState<InquiryCategory>('general');
@@ -52,6 +17,7 @@ export const ContactSection: React.FC = () => {
 
   const [submitted, setSubmitted] = useState<boolean>(false);
   const [isSending, setIsSending] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const activeCategory = CATEGORIES.find((c) => c.id === category) || CATEGORIES[0];
 
@@ -60,9 +26,10 @@ export const ContactSection: React.FC = () => {
     if (!formData.name || !formData.email || !formData.message) return;
 
     setIsSending(true);
+    setErrorMessage(null);
 
     try {
-      // 1. Save to database / lead registry
+      // 1. Save to local device database
       db.saveLead({
         name: formData.name,
         company: formData.company || 'Individual / Independent',
@@ -73,33 +40,43 @@ export const ContactSection: React.FC = () => {
         message: `[Category: ${activeCategory.label}] ${formData.message}`,
       });
 
-      // 2. Transmit via transactional email API endpoint
-      try {
-        await fetch('/api/email', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'contact_inquiry',
-            email: formData.email,
-            name: formData.name,
-            company: formData.company,
-            category: activeCategory.label,
-            message: formData.message,
-          }),
-        });
-      } catch {
-        // Fallback: Lead is safely persisted in db
+      // 2. Transmit via transactional email API endpoint with strict verification
+      const res = await fetch('/api/email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'contact_inquiry',
+          email: formData.email,
+          name: formData.name,
+          company: formData.company,
+          category: activeCategory.label,
+          message: formData.message,
+        }),
+      });
+
+      if (!res.ok) {
+        if (res.status === 429) {
+          throw new Error('Too many requests. Please wait a minute or email strixdevs1.0@gmail.com directly.');
+        }
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Failed to submit inquiry. Please reach out to strixdevs1.0@gmail.com.');
       }
 
       setSubmitted(true);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Unable to submit message. Please try again.');
     } finally {
       setIsSending(false);
     }
   };
 
-  const handleReset = () => {
-    setSubmitted(false);
-    setFormData({ name: '', email: '', company: '', message: '' });
+  const getCategoryIcon = (id: InquiryCategory) => {
+    switch (id) {
+      case 'general': return <MessageSquare className="w-3.5 h-3.5" />;
+      case 'sponsor': return <Briefcase className="w-3.5 h-3.5" />;
+      case 'enterprise': return <Zap className="w-3.5 h-3.5" />;
+      case 'support': return <HelpCircle className="w-3.5 h-3.5" />;
+    }
   };
 
   return (
@@ -113,12 +90,12 @@ export const ContactSection: React.FC = () => {
           Contact & Collaboration
         </h2>
         <p className="text-zinc-400 mt-2.5 text-xs sm:text-sm leading-relaxed text-balance">
-          Have questions regarding commercial vector print runs, enterprise API licensing, sponsorship opportunities, or technical feedback? Our engineering team responds within 24 hours.
+          Have questions regarding commercial vector print runs, enterprise API licensing, or technical feedback? Our engineering team responds within 24 hours.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Information Cards (4 cols) */}
+        {/* Left Information Cards */}
         <div className="lg:col-span-4 space-y-4">
           <div className="p-5 rounded-2xl bg-zinc-900/60 border border-white/[0.08] space-y-3">
             <span className="text-[11px] font-mono text-zinc-500 uppercase tracking-wider block">
@@ -136,9 +113,7 @@ export const ContactSection: React.FC = () => {
           </div>
 
           <div className="p-5 rounded-2xl bg-zinc-900/60 border border-white/[0.08] space-y-3">
-            <span className="text-[11px] font-mono text-zinc-500 uppercase tracking-wider block">
-              Response SLA
-            </span>
+            <span className="text-[11px] font-mono text-zinc-500 uppercase tracking-wider block">Response SLA</span>
             <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>Under 24 Hours</span>
@@ -159,37 +134,35 @@ export const ContactSection: React.FC = () => {
           </div>
         </div>
 
-        {/* Right Form Card (8 cols) */}
-        <div className="lg:col-span-8 rounded-3xl border border-white/[0.1] bg-gradient-to-b from-zinc-900/90 to-zinc-950/90 backdrop-blur-2xl p-6 sm:p-8 shadow-2xl shadow-black/50 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
+        {/* Right Form Container */}
+        <div className="lg:col-span-8 p-6 sm:p-8 rounded-3xl bg-zinc-900/80 border border-white/[0.1] shadow-2xl backdrop-blur-xl">
           {submitted ? (
-            <div className="py-12 text-center space-y-4 animate-in fade-in zoom-in-95 duration-200">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-lg shadow-emerald-500/10">
+            <div className="py-12 text-center space-y-4">
+              <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
-              <h3 className="text-xl font-bold text-white tracking-tight">
-                Message Received by Strix QR
-              </h3>
-              <p className="text-xs sm:text-sm text-zinc-300 max-w-md mx-auto leading-relaxed">
-                Thank you, <strong>{formData.name}</strong>. Your inquiry regarding{' '}
-                <span className="text-blue-400 font-semibold">{activeCategory.label}</span> has been logged. We will reach back out to you at{' '}
-                <strong className="text-white">{formData.email}</strong> shortly.
+              <h3 className="text-xl font-bold text-white">Inquiry Received</h3>
+              <p className="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto leading-relaxed">
+                Thank you, <strong className="text-white">{formData.name}</strong>. Your message has been safely logged in our system. We will reply to <span className="text-[#38bdf8] font-mono text-xs">{formData.email}</span> shortly.
               </p>
-              <div className="pt-4">
-                <button
-                  type="button"
-                  onClick={handleReset}
-                  className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-white transition cursor-pointer"
-                >
-                  Send Another Message
-                </button>
-              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSubmitted(false);
+                  setFormData({ name: '', email: '', company: '', message: '' });
+                }}
+                className="mt-4 border-white/10 text-xs"
+              >
+                Send Another Message
+              </Button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Modern Category Selector Pill Chips (Replaces clunky native select) */}
+              {/* Category Segment Selector */}
               <div>
                 <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-2.5">
-                  Inquiry Topic
+                  Select Topic
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {CATEGORIES.map((cat) => {
@@ -209,9 +182,9 @@ export const ContactSection: React.FC = () => {
                         }`}
                       >
                         <span className={isSelected ? 'text-[#38bdf8]' : 'text-zinc-500'}>
-                          {cat.icon}
+                          {getCategoryIcon(cat.id)}
                         </span>
-                        <span className="truncate">{cat.label}</span>
+                        <span className="whitespace-normal text-center leading-tight">{cat.label}</span>
                       </button>
                     );
                   })}
@@ -252,6 +225,13 @@ export const ContactSection: React.FC = () => {
                 value={formData.message}
                 onChange={(e) => setFormData({ ...formData, message: e.target.value })}
               />
+
+              {errorMessage && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{errorMessage}</span>
+                </div>
+              )}
 
               <Button
                 type="submit"

@@ -1,6 +1,12 @@
 import React from 'react';
 
-export const HeroSection: React.FC = () => {
+interface HeroSectionProps {
+  badge?: string;
+  title?: string;
+  subtitle?: string;
+}
+
+export const HeroSection: React.FC<HeroSectionProps> = ({ badge, title, subtitle }) => {
   return (
     <section className="text-center max-w-3xl mx-auto pt-6 pb-4 sm:pt-10 sm:pb-6 relative">
       {/* Ambient background radiant aura in logo cyan & deep black */}
@@ -10,16 +16,21 @@ export const HeroSection: React.FC = () => {
       <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-zinc-900/90 border border-white/[0.1] text-zinc-300 text-xs font-medium mb-5 shadow-lg shadow-black/40 relative overflow-hidden group cursor-default transition-all hover:border-[#38bdf8]/40">
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[#38bdf8]/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 pointer-events-none" />
         <span className="w-2 h-2 rounded-full bg-[#38bdf8] animate-pulse shrink-0" aria-hidden="true" />
-        <span>100% Free Forever • Zero Expiration Traps • No Sign-Up</span>
+        <span>{badge || '100% Free Forever • Zero Expiration Traps • No Sign-Up'}</span>
       </div>
 
       <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-[-0.03em] bg-gradient-to-b from-white via-zinc-100 to-zinc-400 bg-clip-text text-transparent leading-[1.12] drop-shadow-sm text-balance">
-        Free QR Code Generator <br className="hidden sm:inline" />
-        for Permanent, Print-Ready Codes
+        {title || (
+          <>
+            Free QR Code Generator <br className="hidden sm:inline" />
+            for Permanent, Print-Ready Codes
+          </>
+        )}
       </h1>
 
       <p className="mt-3.5 text-sm sm:text-base text-zinc-400 max-w-2xl mx-auto leading-relaxed text-balance">
-        Create custom, non-expiring QR codes with instant vector SVG and 300+ DPI PDF exports. Encoded directly in your browser with zero middleman redirects, zero sign-up required, and zero expiration traps.
+        {subtitle ||
+          'Create custom, non-expiring QR codes with instant vector SVG and 300+ DPI PDF exports. Encoded directly in your browser with zero middleman redirects, zero sign-up required, and zero expiration traps.'}
       </p>
 
       {/* Semantic Keyword Pillars */}

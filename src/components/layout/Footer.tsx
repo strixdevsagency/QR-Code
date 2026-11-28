@@ -35,23 +35,33 @@ export const Footer: React.FC = () => {
             </h4>
             <ul className="space-y-2.5 text-xs text-zinc-400">
               <li>
-                <a href="#use-cases" className="hover:text-[#38bdf8] transition-colors">
-                  Industry Solutions
+                <a href="/wifi-qr-code-generator" className="hover:text-[#38bdf8] transition-colors">
+                  Wi-Fi QR Code Generator
                 </a>
               </li>
               <li>
-                <a href="#why-expire" className="hover:text-[#38bdf8] transition-colors">
-                  Static vs. Redirect Architecture
+                <a href="/vcard-qr-code-generator" className="hover:text-[#38bdf8] transition-colors">
+                  vCard QR Code Generator
                 </a>
               </li>
               <li>
-                <a href="#faq" className="hover:text-[#38bdf8] transition-colors">
-                  Frequently Asked Questions
+                <a href="/whatsapp-qr-code-generator" className="hover:text-[#38bdf8] transition-colors">
+                  WhatsApp QR Code Generator
                 </a>
               </li>
               <li>
-                <a href="#contact" className="hover:text-[#38bdf8] transition-colors">
-                  Contact & Enterprise Support
+                <a href="/non-expiring-qr-code-generator" className="hover:text-[#38bdf8] transition-colors">
+                  Non-Expiring QR Codes
+                </a>
+              </li>
+              <li>
+                <a href="/qr-code-scanner" className="hover:text-[#38bdf8] transition-colors">
+                  Online QR Scanner
+                </a>
+              </li>
+              <li>
+                <a href="/bulk-qr-code-generator" className="hover:text-[#38bdf8] transition-colors">
+                  Bulk QR Generator
                 </a>
               </li>
               <li>

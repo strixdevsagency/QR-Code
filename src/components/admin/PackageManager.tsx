@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Package,
   Plus,
@@ -30,6 +30,12 @@ export const PackageManager: React.FC = () => {
   const refreshPackages = () => {
     setPackages(db.getPackages());
   };
+
+  useEffect(() => {
+    db.fetchPackagesFromSupabase().then((live) => {
+      setPackages(live);
+    });
+  }, []);
 
   const handleStartCreate = () => {
     playTactileClick();

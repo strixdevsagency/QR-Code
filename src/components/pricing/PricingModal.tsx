@@ -24,11 +24,12 @@ interface PricingModalProps {
   isOpen: boolean;
   onClose: () => void;
   onPlanSelected?: (tier: UserTier) => void;
+  onOpenAuth?: () => void;
 }
 
 type ModalView = 'plans' | 'order_form' | 'order_success' | 'redeem_key';
 
-export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose }) => {
+export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose, onOpenAuth }) => {
   const { user, activateLicenseKey } = useAuth();
   const [view, setView] = useState<ModalView>('plans');
   const [interval, setInterval] = useState<BillingInterval>('annual');
@@ -56,6 +57,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose }) =
   useEffect(() => {
     if (isOpen) {
       setPackages(db.getPackages().filter((p) => p.isActive !== false));
+      db.fetchPackagesFromSupabase().then((live) => {
+        setPackages(live.filter((p) => p.isActive !== false));
+      });
     }
   }, [isOpen]);
 
@@ -355,7 +359,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose }) =
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-white">Have a Pro License Key or Paid Manually?</h4>
-                  <p className="text-[11px] text-zinc-400">Activate your Pro session instantly on this device with zero login or password required.</p>
+                  <p className="text-[11px] text-zinc-400">Sign in and redeem your activation code — Pro unlocks on your account across every device.</p>
                 </div>
               </div>
               <button
@@ -633,7 +637,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose }) =
                 Redeem Pro License Key
               </h3>
               <p className="text-xs text-zinc-400 leading-relaxed max-w-sm mx-auto">
-                Paid manually or received an activation code from StrixDevs? Enter your key to instantly unlock Pro features on this browser.
+                Paid manually or received an activation code from StrixDevs? Sign in and enter your key to instantly unlock Pro on your account.
               </p>
             </div>
 
@@ -654,6 +658,26 @@ export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose }) =
                     ? `Team voucher seat verified! (${redeemedInfo.remaining} team seats remaining for other members). Valid for ${redeemedInfo.durationDays ? `${redeemedInfo.durationDays} days` : 'lifetime'}.`
                     : `Your license session has been verified and applied (${redeemedInfo?.durationDays ? `${redeemedInfo.durationDays} days active access` : 'lifetime access'}).`}
                 </p>
+              </div>
+            ) : !user ? (
+              <div className="p-5 rounded-2xl bg-[#38bdf8]/5 border border-[#38bdf8]/20 text-center space-y-3 animate-pop-in">
+                <p className="text-xs text-zinc-300 leading-relaxed">
+                  Sign in to redeem your activation code — Pro is bound to your account so it works on every device.
+                </p>
+                <Button
+                  type="button"
+                  variant="primary"
+                  fullWidth
+                  size="lg"
+                  className="font-bold shadow-lg shadow-[#38bdf8]/20 cursor-pointer"
+                  onClick={() => {
+                    onClose();
+                    onOpenAuth?.();
+                  }}
+                >
+                  <Key className="w-4 h-4 text-zinc-950 mr-1.5" />
+                  <span>Sign In to Redeem</span>
+                </Button>
               </div>
             ) : (
               <form onSubmit={handleRedeemKey} className="space-y-4">

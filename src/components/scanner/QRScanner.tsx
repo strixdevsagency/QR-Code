@@ -89,26 +89,9 @@ export const QRScanner: React.FC<QRScannerProps> = ({ onLoadToGenerator }) => {
   const [historyFilter, setHistoryFilter] = useState<string>('all');
   const [historySearch, setHistorySearch] = useState<string>('');
 
-  // Load history from localStorage on mount
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('strix_scan_history_v2');
-      if (saved) {
-        setScanHistory(JSON.parse(saved));
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
-
-  // Save history to localStorage
+  // Save history in component state
   const saveHistory = (items: ScanHistoryEntry[]) => {
     setScanHistory(items);
-    try {
-      localStorage.setItem('strix_scan_history_v2', JSON.stringify(items));
-    } catch {
-      // Ignore
-    }
   };
 
   // Enumerate cameras
@@ -179,13 +162,7 @@ export const QRScanner: React.FC<QRScannerProps> = ({ onLoadToGenerator }) => {
       date: new Date().toLocaleDateString(),
     };
 
-    setScanHistory((prev) => {
-      const updated = [newEntry, ...prev.slice(0, 49)]; // Store up to 50 items
-      try {
-        localStorage.setItem('strix_scan_history_v2', JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
+    setScanHistory((prev) => [newEntry, ...prev.slice(0, 49)]);
   }, [isPaused, scanMode, triggerScanAlert]);
 
   // Optical frame decoding loop with Hardware Accelerated BarcodeDetector + jsQR fallback

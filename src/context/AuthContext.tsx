@@ -502,6 +502,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cleanKey = key.trim().toUpperCase();
 
     if (isCloud) {
+      if (!user) {
+        return {
+          success: false,
+          error: 'Please sign in first — Pro is bound to your account so it works on every device.',
+        };
+      }
       try {
         const res = await fetch('/api/licenses/redeem', {
           method: 'POST',
@@ -522,18 +528,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         const activeTier: UserTier = data.tier || 'pro';
         const tierExpiresAt: string | null = data.tierExpiresAt ?? null;
-        const activeUser: User = user
-          ? { ...user, tier: activeTier, tierExpiresAt, activeRedeemedCode: cleanKey }
-          : {
-              id: `pro_license_${Date.now()}`,
-              name: 'Pro License Member',
-              email: 'pro-member@strixdevs.com',
-              role: 'user',
-              tier: activeTier,
-              tierExpiresAt,
-              activeRedeemedCode: cleanKey,
-              createdAt: new Date().toISOString(),
-            };
+        const activeUser: User = {
+          ...user,
+          tier: activeTier,
+          tierExpiresAt,
+          activeRedeemedCode: cleanKey,
+        };
 
         setUser(activeUser);
         db.setCurrentUser(activeUser);

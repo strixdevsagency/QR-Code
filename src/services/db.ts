@@ -66,10 +66,11 @@ async function syncToSupabase(promiseLike: any): Promise<any> {
 }
 
 class DatabaseService {
+  private memoryStore = new Map<string, string>();
+
   private getItem<T>(key: string, fallback: T): T {
     try {
-      if (typeof window === 'undefined') return fallback;
-      const data = localStorage.getItem(key);
+      const data = this.memoryStore.get(key);
       return data ? JSON.parse(data) : fallback;
     } catch {
       return fallback;
@@ -78,10 +79,9 @@ class DatabaseService {
 
   private setItem<T>(key: string, value: T): void {
     try {
-      if (typeof window === 'undefined') return;
-      localStorage.setItem(key, JSON.stringify(value));
+      this.memoryStore.set(key, JSON.stringify(value));
     } catch (e) {
-      console.error('Storage write error', e);
+      console.error('Memory store write error', e);
     }
   }
 
@@ -103,12 +103,7 @@ class DatabaseService {
   }
 
   clearActiveLicenseSession(): void {
-    if (typeof window === 'undefined') return;
-    try {
-      localStorage.removeItem(LICENSE_SESSION_KEY);
-    } catch {
-      // Ignore
-    }
+    this.memoryStore.delete(LICENSE_SESSION_KEY);
   }
 
   // --- Auth & Users ---
@@ -920,6 +915,40 @@ class DatabaseService {
     return this.getItem<PricingPlan[]>(PACKAGES_KEY, DEFAULT_PACKAGES);
   }
 
+  async fetchPackagesFromSupabase(): Promise<PricingPlan[]> {
+    if (isSupabaseConfigured() && supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('packages')
+          .select('*')
+          .order('sort_order', { ascending: true });
+
+        if (!error && Array.isArray(data) && data.length > 0) {
+          const mapped: PricingPlan[] = data.map((row: any) => ({
+            id: row.id,
+            name: row.name,
+            tagline: row.tagline || '',
+            priceMonthly: Number(row.price_monthly ?? 0),
+            priceAnnual: Number(row.price_annual ?? 0),
+            annualBilledTotal: Number(row.annual_billed_total ?? 0),
+            highlighted: Boolean(row.highlighted),
+            popularBadge: row.popular_badge || undefined,
+            ctaLabel: row.cta_label || 'Get Started',
+            features: Array.isArray(row.features) ? row.features : [],
+            limits: row.limits || {},
+            isActive: row.is_active !== false,
+            sortOrder: Number(row.sort_order ?? 0),
+          }));
+          this.setItem(PACKAGES_KEY, mapped);
+          return mapped;
+        }
+      } catch (err) {
+        console.warn('Failed to fetch packages from Supabase:', err);
+      }
+    }
+    return this.getPackages();
+  }
+
   savePackage(pkg: PricingPlan): void {
     const packages = this.getPackages();
     const index = packages.findIndex((p) => p.id === pkg.id);
@@ -1077,6 +1106,7 @@ class DatabaseService {
           max_uses: newCode.maxUses,
           used_count: 0,
           used_by_emails: [],
+          duration_days: newCode.durationDays ?? 0,
           customer_email: newCode.customerEmail || null,
           customer_name: newCode.customerName || null,
           notes: newCode.notes || null,
@@ -1119,6 +1149,7 @@ class DatabaseService {
             max_uses: found.maxUses,
             notes: found.notes,
             tier: found.tier,
+            duration_days: found.durationDays ?? 0,
             used_count: found.usedCount,
             used_by_emails: found.usedByEmails,
           }).eq('id', id);
@@ -1127,6 +1158,7 @@ class DatabaseService {
             max_uses: found.maxUses,
             notes: found.notes,
             tier: found.tier,
+            duration_days: found.durationDays ?? 0,
             used_count: found.usedCount,
             used_by_emails: found.usedByEmails,
           }).eq('code', found.code);

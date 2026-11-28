@@ -364,6 +364,7 @@ export const HomeStudio: React.FC<HomeStudioProps> = ({
         isOpen={isPricingModalOpen}
         onClose={() => setIsPricingModalOpen(false)}
         onPlanSelected={(tier) => updateUserTier(tier)}
+        onOpenAuth={() => handleOpenAuth('login')}
       />
 
       {resolverCodeId && (

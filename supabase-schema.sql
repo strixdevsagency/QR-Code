@@ -331,6 +331,9 @@ BEGIN
     END IF;
 
     v_duration_days := COALESCE(v_code.duration_days, 0);
+    IF v_duration_days = 0 AND v_code.notes IS NOT NULL AND v_code.notes ~ '\[duration:(\d+)d\]' THEN
+        v_duration_days := (regexp_match(v_code.notes, '\[duration:(\d+)d\]'))[1]::INTEGER;
+    END IF;
     IF v_duration_days > 0 THEN
         v_tier_expires_at := now() + make_interval(days => v_duration_days);
     ELSE

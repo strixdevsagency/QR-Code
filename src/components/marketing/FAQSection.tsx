@@ -1,9 +1,15 @@
 import React, { useState } from 'react';
 import { ChevronDown, HelpCircle, Sparkles } from 'lucide-react';
 import { playTactileClick } from '../../utils/audioFeedback';
-import { FAQS } from '../../constants/faqs';
+import { FAQS, type FAQItem } from '../../constants/faqs';
 
-export const FAQSection: React.FC = () => {
+interface FAQSectionProps {
+  faqs?: FAQItem[];
+  subtitle?: string;
+}
+
+export const FAQSection: React.FC<FAQSectionProps> = ({ faqs, subtitle }) => {
+  const items = faqs && faqs.length > 0 ? faqs : FAQS;
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   const toggleItem = (index: number) => {
@@ -22,12 +28,12 @@ export const FAQSection: React.FC = () => {
           Frequently Asked Questions
         </h2>
         <p className="text-zinc-400 max-w-2xl mx-auto mt-2.5 text-xs sm:text-sm leading-relaxed text-balance">
-          Everything you need to know about vector QR code generation, physical print preparation, error correction algorithms, and offline data privacy.
+          {subtitle || 'Everything you need to know about vector QR code generation, physical print preparation, error correction algorithms, and offline data privacy.'}
         </p>
       </div>
 
       <div className="space-y-3">
-        {FAQS.map((faq, idx) => {
+        {items.map((faq, idx) => {
           const isOpen = openIndex === idx;
           return (
             <div

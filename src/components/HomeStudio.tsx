@@ -29,6 +29,7 @@ import type {
   ExpiryMode,
   SmartRouteConfig,
 } from '../types';
+import type { FAQItem } from '../constants/faqs';
 import { generatePayload } from '../utils/qrPayload';
 import { generatePresetLogoSvg } from '../utils/presetBadges';
 
@@ -40,12 +41,18 @@ export interface HomeStudioProps {
     title?: string;
     subtitle?: string;
   };
+  pageContent?: {
+    useCases?: { title?: string; subtitle?: string; keys?: string[] };
+    faqs?: FAQItem[];
+    faqSubtitle?: string;
+  };
 }
 
 export const HomeStudio: React.FC<HomeStudioProps> = ({
   initialView = 'generator',
   initialPayloadType = 'url',
   customHero,
+  pageContent,
 }) => {
   const { updateUserTier } = useAuth();
   const [activeView, setActiveView] = useState<'generator' | 'bulk' | 'scanner' | 'dashboard' | 'admin'>(initialView);
@@ -310,7 +317,11 @@ export const HomeStudio: React.FC<HomeStudioProps> = ({
               </div>
             </div>
 
-            <UseCasesSection />
+            <UseCasesSection
+              title={pageContent?.useCases?.title}
+              subtitle={pageContent?.useCases?.subtitle}
+              keys={pageContent?.useCases?.keys}
+            />
             <ComparisonSection />
 
             <AdBanner
@@ -319,7 +330,7 @@ export const HomeStudio: React.FC<HomeStudioProps> = ({
               className="w-full my-8"
             />
 
-            <FAQSection />
+            <FAQSection faqs={pageContent?.faqs} subtitle={pageContent?.faqSubtitle} />
             <ContactSection />
           </>
         )}

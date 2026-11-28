@@ -318,14 +318,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { success: false, error: 'Please enter a password with at least 6 characters.' };
       }
       const role: UserRole = 'user';
-      const { user: sbUser, error } = await signUpWithEmail(email, password, name, role);
+      const { user: sbUser, session, error } = await signUpWithEmail(email, password, name, role);
       if (error) {
         return { success: false, error: error.message };
       }
-      if (sbUser) {
+      if (sbUser && session) {
         const appUser = await resolveUserProfile(sbUser);
         setUser(appUser);
         return { success: true };
+      }
+      if (sbUser && !session) {
+        return {
+          success: false,
+          error: 'Account created! Check your inbox to confirm your email, then sign in.',
+        };
       }
       return { success: false, error: 'Registration failed' };
     }

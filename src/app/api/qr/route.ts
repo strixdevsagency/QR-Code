@@ -26,13 +26,30 @@ function isDynamicConfigActive(cfg?: SavedQRCode['dynamicConfig']): boolean {
   return true;
 }
 
+async function resolveVerifiedUserId(authHeader?: string | null): Promise<string | null> {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  const token = authHeader.slice(7).trim();
+  if (!token) return null;
+
+  const sb = getServerSupabase(authHeader);
+  if (!sb) return null;
+
+  try {
+    const { data, error } = await sb.auth.getUser(token);
+    if (!error && data?.user?.id) {
+      return data.user.id;
+    }
+  } catch {
+    // Invalid or expired JWT
+  }
+  return null;
+}
+
 async function getProfileTierStatus(
-  userId?: string,
+  userId?: string | null,
   authHeader?: string | null
 ): Promise<{ isPro: boolean }> {
-  if (!userId || userId === 'anonymous' || userId === 'guest') {
-    return { isPro: false };
-  }
+  if (!userId) return { isPro: false };
   const sb = getServerSupabase(authHeader);
   if (sb) {
     try {
@@ -82,11 +99,10 @@ async function countActiveUserDynamicQRs(
 }
 
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const userId = searchParams.get('userId');
   const authHeader = request.headers.get('authorization');
+  const verifiedUserId = await resolveVerifiedUserId(authHeader);
 
-  if (!userId || userId === 'anonymous' || userId === 'guest') {
+  if (!verifiedUserId) {
     return NextResponse.json({ success: true, qrs: [] });
   }
 
@@ -97,7 +113,7 @@ export async function GET(request: Request) {
       const { data, error } = await sb
         .from('qr_codes')
         .select('*')
-        .eq('user_id', userId)
+        .eq('user_id', verifiedUserId)
         .order('created_at', { ascending: false });
 
       if (!error && data) {
@@ -145,8 +161,9 @@ export async function POST(request: Request) {
   try {
     const data = await request.json();
     const isDynamic = Boolean(data.isDynamic);
-    const userId = data.userId || 'anonymous';
-    const isGuest = userId === 'anonymous' || userId === 'guest';
+    const verifiedUserId = await resolveVerifiedUserId(authHeader);
+    const isGuest = !verifiedUserId;
+    const effectiveUserId = verifiedUserId || 'guest';
 
     if (isDynamic) {
       if (isGuest) {
@@ -168,9 +185,9 @@ export async function POST(request: Request) {
           );
         }
       } else {
-        const { isPro } = await getProfileTierStatus(userId, authHeader);
+        const { isPro } = await getProfileTierStatus(verifiedUserId, authHeader);
         if (!isPro) {
-          const activeDynamicCount = await countActiveUserDynamicQRs(userId, authHeader);
+          const activeDynamicCount = await countActiveUserDynamicQRs(verifiedUserId, authHeader);
           if (activeDynamicCount >= 3) {
             return NextResponse.json(
               { error: 'Free tier is limited to 3 active dynamic QR codes. Expired or burned codes release a slot, or upgrade to Pro.' },
@@ -193,7 +210,7 @@ export async function POST(request: Request) {
 
     const newQR: SavedQRCode = {
       id: data.id || `sqr_${Date.now()}`,
-      userId,
+      userId: effectiveUserId,
       title: sanitizeText(data.title || 'Untitled QR', 100),
       qrType: data.qrType || 'url',
       payload: data.payload || '',
@@ -223,8 +240,13 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const authHeader = request.headers.get('authorization');
+    const verifiedUserId = await resolveVerifiedUserId(authHeader);
+    if (!verifiedUserId) {
+      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+    }
+
     const body = await request.json();
-    const { id, userId, destinationPayload, isRevoked, pinProtected, pinCode, smartRouting } = body;
+    const { id, destinationPayload, isRevoked, pinProtected, pinCode, smartRouting } = body;
 
     if (!id) {
       return NextResponse.json({ error: 'Missing QR code id.' }, { status: 400 });
@@ -235,9 +257,18 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'QR code not found.' }, { status: 404 });
     }
 
-    if (existing.userId && userId && existing.userId !== userId) {
-      const { isPro } = await getProfileTierStatus(userId, authHeader);
-      if (!isPro) {
+    if (existing.userId !== verifiedUserId) {
+      const sb = getServerSupabase(authHeader);
+      let isAdmin = false;
+      if (sb) {
+        const { data: profile } = await sb
+          .from('profiles')
+          .select('role')
+          .eq('id', verifiedUserId)
+          .maybeSingle();
+        isAdmin = profile?.role === 'admin';
+      }
+      if (!isAdmin) {
         return NextResponse.json({ error: 'Unauthorized.' }, { status: 403 });
       }
     }

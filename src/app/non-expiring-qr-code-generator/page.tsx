@@ -1,17 +1,20 @@
-import type { Metadata } from 'next';
 import { HomeStudio } from '../../components/HomeStudio';
+import { FaqSchema } from '../../components/seo/FaqSchema';
 import { PAGE_FAQS } from '../../constants/faqs';
+import { buildPageMetadata } from '../../utils/seo';
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: 'Non-Expiring QR Code Generator — No 14-Day Trial Trap | Strix QR',
   description:
     'Generate permanent QR codes that never expire or get held hostage behind subscription paywalls. Direct matrix encoding with Vector SVG and 300+ DPI PDF export.',
-  alternates: { canonical: 'https://qr.strixdevs.com/non-expiring-qr-code-generator' },
-};
+  path: '/non-expiring-qr-code-generator',
+});
 
 export default function NonExpiringQRPage() {
   return (
-    <HomeStudio
+    <>
+      <FaqSchema faqs={PAGE_FAQS['non-expiring']} />
+      <HomeStudio
       initialPayloadType="url"
       customHero={{
         badge: 'Zero 14-Day Trial Traps • 100% Permanent',
@@ -30,6 +33,7 @@ export default function NonExpiringQRPage() {
         faqSubtitle:
           'Permanence explained — what makes a code non-expiring, and exactly how dynamic codes differ.',
       }}
-    />
+      />
+    </>
   );
 }

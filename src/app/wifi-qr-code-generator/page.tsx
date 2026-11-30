@@ -1,17 +1,20 @@
-import type { Metadata } from 'next';
 import { HomeStudio } from '../../components/HomeStudio';
+import { FaqSchema } from '../../components/seo/FaqSchema';
 import { PAGE_FAQS } from '../../constants/faqs';
+import { buildPageMetadata } from '../../utils/seo';
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: 'Free Wi-Fi QR Code Generator — Instant WPA/WPA2 Connect | Strix QR',
   description:
     'Create a permanent, non-expiring Wi-Fi QR code for guests, cafes, and offices. Supports WPA, WEP, and hidden networks with Vector SVG and 300+ DPI PDF downloads.',
-  alternates: { canonical: 'https://qr.strixdevs.com/wifi-qr-code-generator' },
-};
+  path: '/wifi-qr-code-generator',
+});
 
 export default function WifiQRPage() {
   return (
-    <HomeStudio
+    <>
+      <FaqSchema faqs={PAGE_FAQS.wifi} />
+      <HomeStudio
       initialPayloadType="wifi"
       customHero={{
         badge: 'Wi-Fi QR Code Generator • Permanent & Offline',
@@ -30,6 +33,7 @@ export default function WifiQRPage() {
         faqSubtitle:
           'Wi-Fi QR specifics — payload escaping, device compatibility, guest network practice, and print preparation.',
       }}
-    />
+      />
+    </>
   );
 }

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { AppProviders } from '../components/providers/AppProviders';
-import { FAQS } from '../constants/faqs';
 
 export const metadata: Metadata = {
   title: 'Free QR Code Generator — Permanent, Vector SVG & PDF | Strix QR',
@@ -66,17 +65,6 @@ export default function RootLayout({
           'Wi-Fi, vCard, WhatsApp, URL, Text, and Crypto matrix encoding',
           'Zero tracking and 100% in-browser generation',
         ],
-      },
-      {
-        '@type': 'FAQPage',
-        mainEntity: FAQS.map((faq) => ({
-          '@type': 'Question',
-          name: faq.question,
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: faq.answer,
-          },
-        })),
       },
     ],
   };

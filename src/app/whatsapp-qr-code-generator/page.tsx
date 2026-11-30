@@ -1,17 +1,20 @@
-import type { Metadata } from 'next';
 import { HomeStudio } from '../../components/HomeStudio';
+import { FaqSchema } from '../../components/seo/FaqSchema';
 import { PAGE_FAQS } from '../../constants/faqs';
+import { buildPageMetadata } from '../../utils/seo';
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: 'Free WhatsApp QR Code Generator — Direct Chat Link | Strix QR',
   description:
     'Create a permanent WhatsApp QR code with a pre-filled message. Ideal for storefronts, customer support, and flyers. Instant SVG, PNG, and 300+ DPI PDF export.',
-  alternates: { canonical: 'https://qr.strixdevs.com/whatsapp-qr-code-generator' },
-};
+  path: '/whatsapp-qr-code-generator',
+});
 
 export default function WhatsAppQRPage() {
   return (
-    <HomeStudio
+    <>
+      <FaqSchema faqs={PAGE_FAQS.whatsapp} />
+      <HomeStudio
       initialPayloadType="whatsapp"
       customHero={{
         badge: 'WhatsApp Direct Chat QR • Zero Sign-Up',
@@ -30,6 +33,7 @@ export default function WhatsAppQRPage() {
         faqSubtitle:
           'WhatsApp QR specifics — wa.me links, pre-filled messages, and what scanning reveals about your number.',
       }}
-    />
+      />
+    </>
   );
 }

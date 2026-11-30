@@ -2,7 +2,7 @@ import type { MetadataRoute } from 'next';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = 'https://qr.strixdevs.com';
-  const lastModified = new Date('2026-11-28');
+  const lastModified = new Date();
 
   const routes: Array<{ path: string; priority: number; changeFrequency: 'weekly' | 'monthly' }> = [
     { path: '', priority: 1.0, changeFrequency: 'weekly' },

@@ -1,10 +1,11 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
+import { buildPageMetadata } from '../../utils/seo';
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: 'Privacy Policy | Strix QR',
   description: 'Privacy Policy for Strix QR by StrixDevs.',
-};
+  path: '/privacy',
+});
 
 export default function PrivacyPage() {
   return (

@@ -1,10 +1,11 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
+import { buildPageMetadata } from '../../utils/seo';
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: 'Terms of Service | Strix QR',
   description: 'Terms of Service for Strix QR by StrixDevs.',
-};
+  path: '/terms',
+});
 
 export default function TermsPage() {
   return (

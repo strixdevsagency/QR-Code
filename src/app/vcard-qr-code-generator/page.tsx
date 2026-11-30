@@ -1,17 +1,20 @@
-import type { Metadata } from 'next';
 import { HomeStudio } from '../../components/HomeStudio';
+import { FaqSchema } from '../../components/seo/FaqSchema';
 import { PAGE_FAQS } from '../../constants/faqs';
+import { buildPageMetadata } from '../../utils/seo';
 
-export const metadata: Metadata = {
+export const metadata = buildPageMetadata({
   title: 'Free vCard QR Code Generator — Digital Business Card SVG | Strix QR',
   description:
     'Generate permanent vCard 3.0 contact QR codes for business cards. Save name, phone, email, company, and address directly to iOS and Android contacts with zero expiration.',
-  alternates: { canonical: 'https://qr.strixdevs.com/vcard-qr-code-generator' },
-};
+  path: '/vcard-qr-code-generator',
+});
 
 export default function VCardQRPage() {
   return (
-    <HomeStudio
+    <>
+      <FaqSchema faqs={PAGE_FAQS.vcard} />
+      <HomeStudio
       initialPayloadType="vcard"
       customHero={{
         badge: 'vCard 3.0 Business Card QR • Never Expires',
@@ -30,6 +33,7 @@ export default function VCardQRPage() {
         faqSubtitle:
           'vCard QR specifics — supported contact fields, re-printing when details change, and device compatibility.',
       }}
-    />
+      />
+    </>
   );
 }
